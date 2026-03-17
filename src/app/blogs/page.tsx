@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { fetchBlogs } from '@/lib/api';
 import BlogCard from '@/components/BlogCard';
+import AdminBlogBar from '@/components/AdminBlogBar';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
@@ -43,6 +44,9 @@ export default async function BlogsPage({ searchParams }: Props) {
 
   return (
     <div className="min-h-screen">
+      {/* Admin bar - only visible to admins */}
+      <AdminBlogBar />
+
       {/* Hero */}
       <section className="relative bg-gradient-to-br from-secondary-900 via-dark-100 to-primary-900 py-12 sm:py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
