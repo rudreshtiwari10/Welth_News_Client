@@ -4,6 +4,7 @@ import './globals.css';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import ThemeProvider from '@/providers/ThemeProvider';
+import AdminProvider from '@/components/AdminContext';
 
 const inter = Inter({ subsets: ['latin'] });
 
@@ -46,9 +47,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className="dark">
       <body className={`${inter.className} bg-white dark:bg-dark-200 text-gray-900 dark:text-gray-100 min-h-screen flex flex-col`}>
         <ThemeProvider>
-          <Header />
-          <main className="flex-1">{children}</main>
-          <Footer />
+          <AdminProvider>
+            <Header />
+            <main className="flex-1">{children}</main>
+            <Footer />
+          </AdminProvider>
         </ThemeProvider>
       </body>
     </html>

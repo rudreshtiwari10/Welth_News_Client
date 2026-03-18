@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { fetchBlogBySlug } from '@/lib/api';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import BlogDetailAdmin from '@/components/BlogDetailAdmin';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -96,18 +97,21 @@ export default async function BlogDetailPage({ params }: Props) {
           <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white leading-tight">
             {blog.title}
           </h1>
-          <div className="mt-4 flex items-center gap-4 text-sm text-gray-400">
-            <span>By {blog.author}</span>
-            {date && (
-              <span>
-                {new Date(date).toLocaleDateString('en-IN', {
-                  day: 'numeric',
-                  month: 'long',
-                  year: 'numeric',
-                })}
-              </span>
-            )}
-            <span>{views} views</span>
+          <div className="mt-4 flex items-center justify-between">
+            <div className="flex items-center gap-4 text-sm text-gray-400">
+              <span>By {blog.author}</span>
+              {date && (
+                <span>
+                  {new Date(date).toLocaleDateString('en-IN', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric',
+                  })}
+                </span>
+              )}
+              <span>{views} views</span>
+            </div>
+            <BlogDetailAdmin blog={blog} />
           </div>
         </div>
       </section>

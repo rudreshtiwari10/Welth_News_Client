@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useAdmin } from './AdminContext';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://server.welthwest.com/api';
 
@@ -14,11 +15,16 @@ type PostingMode = 'default' | 'custom';
 
 export default function AdminBlogBar() {
   const router = useRouter();
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [token, setToken] = useState<string | null>(null);
-  const [editorOpen, setEditorOpen] = useState(false);
+  const {
+    isAdmin, token,
+    editorOpen, setEditorOpen,
+    editingBlog, setEditingBlog,
+    deleteTarget, setDeleteTarget,
+  } = useAdmin();
+
   const [mode, setMode] = useState<PostingMode>('default');
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [message, setMessage] = useState('');
 
   const [form, setForm] = useState({
@@ -34,20 +40,25 @@ export default function AdminBlogBar() {
     status: 'published' as 'draft' | 'published',
   });
 
+  // When editingBlog changes, populate the form
   useEffect(() => {
-    try {
-      const t = localStorage.getItem('access_token');
-      if (!t) return;
-
-      const payload = JSON.parse(atob(t.split('.')[1]));
-      if (payload.role === 'admin' || payload.role === 'developer') {
-        setIsAdmin(true);
-        setToken(t);
-      }
-    } catch {
-      // Invalid or expired token
+    if (editingBlog) {
+      setForm({
+        title: editingBlog.title || '',
+        slug: editingBlog.slug || '',
+        content: editingBlog.content || '',
+        summary: editingBlog.summary || '',
+        category: editingBlog.category || 'general',
+        tags: editingBlog.tags?.join(', ') || '',
+        image_url: editingBlog.image_url || editingBlog.imageUrl || '',
+        meta_title: editingBlog.meta_title || '',
+        meta_description: editingBlog.meta_description || '',
+        status: editingBlog.status || 'published',
+      });
+      setMode('default');
+      setMessage('');
     }
-  }, []);
+  }, [editingBlog]);
 
   const generateSlug = (title: string) =>
     title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
@@ -56,7 +67,7 @@ export default function AdminBlogBar() {
     setForm((prev) => ({
       ...prev,
       title,
-      slug: prev.slug || generateSlug(title),
+      slug: editingBlog ? prev.slug : (prev.slug || generateSlug(title)),
     }));
   };
 
@@ -68,6 +79,7 @@ export default function AdminBlogBar() {
     });
     setMessage('');
     setMode('default');
+    setEditingBlog(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -103,8 +115,14 @@ export default function AdminBlogBar() {
         }
       }
 
-      const res = await fetch(`${API_URL}/admin/blogs`, {
-        method: 'POST',
+      const isEditing = !!editingBlog;
+      const url = isEditing
+        ? `${API_URL}/admin/blogs/${editingBlog._id}`
+        : `${API_URL}/admin/blogs`;
+      const method = isEditing ? 'PUT' : 'POST';
+
+      const res = await fetch(url, {
+        method,
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
@@ -114,13 +132,15 @@ export default function AdminBlogBar() {
 
       const data = await res.json();
       if (data.success) {
-        setMessage('Blog published successfully! Redirecting...');
+        const action = isEditing ? 'updated' : 'published';
+        setMessage(`Blog ${action} successfully! Redirecting...`);
         const slug = data.blog?.slug || form.slug || generateSlug(form.title);
         setTimeout(() => {
           setEditorOpen(false);
           resetForm();
           router.push(`/blogs/${slug}`);
-        }, 1500);
+          router.refresh();
+        }, 1200);
       } else {
         setMessage(data.error || data.message || 'Failed to save blog');
       }
@@ -128,6 +148,32 @@ export default function AdminBlogBar() {
       setMessage('Error saving blog. Please try again.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget || !token) return;
+    setDeleting(true);
+
+    try {
+      const res = await fetch(`${API_URL}/admin/blogs/${deleteTarget.id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (data.success) {
+        setDeleteTarget(null);
+        router.push('/blogs');
+        router.refresh();
+      } else {
+        alert(data.error || 'Failed to delete blog');
+        setDeleteTarget(null);
+      }
+    } catch {
+      alert('Error deleting blog. Please try again.');
+      setDeleteTarget(null);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -146,7 +192,15 @@ export default function AdminBlogBar() {
             Admin Panel
           </span>
           <button
-            onClick={() => { setEditorOpen(!editorOpen); if (!editorOpen) setMessage(''); }}
+            onClick={() => {
+              if (editorOpen) {
+                setEditorOpen(false);
+                resetForm();
+              } else {
+                resetForm();
+                setEditorOpen(true);
+              }
+            }}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary-500 text-white text-sm font-medium hover:bg-primary-600 transition-colors"
           >
             {editorOpen ? (
@@ -172,7 +226,9 @@ export default function AdminBlogBar() {
       {editorOpen && (
         <div className="bg-dark-100 border-t border-gray-800">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-            <h2 className="text-xl font-bold text-white mb-4">Create Blog Post</h2>
+            <h2 className="text-xl font-bold text-white mb-4">
+              {editingBlog ? `Edit: ${editingBlog.title}` : 'Create Blog Post'}
+            </h2>
 
             {/* Mode Toggle */}
             <div className="mb-6 flex items-center gap-1 p-1 bg-dark-200 rounded-xl w-fit">
@@ -347,7 +403,7 @@ export default function AdminBlogBar() {
                       onChange={(e) => setForm({ ...form, content: e.target.value })}
                       rows={20}
                       className={`${inputClass} font-mono resize-y`}
-                      placeholder={'Paste any HTML here. Examples:\n\n<h1>My Custom Blog</h1>\n<img src="https://..." alt="photo" />\n<p>Write anything you want...</p>\n<blockquote>A great quote</blockquote>\n<ul><li>Point 1</li><li>Point 2</li></ul>'}
+                      placeholder={'Paste any HTML here. Examples:\n\n<h1>My Custom Blog</h1>\n<img src="https://..." alt="photo" />\n<p>Write anything you want...</p>'}
                     />
                   </div>
 
@@ -382,7 +438,11 @@ export default function AdminBlogBar() {
                   disabled={saving}
                   className="px-6 py-2.5 rounded-lg bg-primary-500 text-white text-sm font-medium hover:bg-primary-600 disabled:opacity-50 transition-colors"
                 >
-                  {saving ? 'Publishing...' : form.status === 'draft' ? 'Save Draft' : 'Publish Blog'}
+                  {saving
+                    ? (editingBlog ? 'Updating...' : 'Publishing...')
+                    : editingBlog
+                      ? 'Update Blog'
+                      : form.status === 'draft' ? 'Save Draft' : 'Publish Blog'}
                 </button>
                 <button
                   type="button"
@@ -393,6 +453,34 @@ export default function AdminBlogBar() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+          <div className="bg-dark-100 border border-gray-700 rounded-2xl p-6 max-w-md w-full mx-4 shadow-2xl">
+            <h3 className="text-lg font-bold text-white mb-2">Delete Blog</h3>
+            <p className="text-sm text-gray-400 mb-1">Are you sure you want to delete:</p>
+            <p className="text-sm text-white font-medium mb-4 truncate">&ldquo;{deleteTarget.title}&rdquo;</p>
+            <p className="text-xs text-red-400 mb-6">This action cannot be undone.</p>
+            <div className="flex items-center gap-3 justify-end">
+              <button
+                onClick={() => setDeleteTarget(null)}
+                disabled={deleting}
+                className="px-4 py-2 rounded-lg border border-gray-700 text-gray-400 text-sm font-medium hover:bg-dark-50 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDelete}
+                disabled={deleting}
+                className="px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 disabled:opacity-50 transition-colors"
+              >
+                {deleting ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -2,7 +2,9 @@ import type { Metadata } from 'next';
 import { fetchBlogs } from '@/lib/api';
 import BlogCard from '@/components/BlogCard';
 import AdminBlogBar from '@/components/AdminBlogBar';
+import EditBlogLoader from '@/components/EditBlogLoader';
 import Link from 'next/link';
+import { Suspense } from 'react';
 
 export const metadata: Metadata = {
   title: 'Financial Blogs - Expert Insights & Analysis | WelthWest',
@@ -46,6 +48,7 @@ export default async function BlogsPage({ searchParams }: Props) {
     <div className="min-h-screen">
       {/* Admin bar - only visible to admins */}
       <AdminBlogBar />
+      <Suspense><EditBlogLoader /></Suspense>
 
       {/* Hero */}
       <section className="relative bg-gradient-to-br from-secondary-900 via-dark-100 to-primary-900 py-12 sm:py-16">
