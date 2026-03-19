@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
-import { fetchBlogBySlug } from '@/lib/api';
+import { fetchBlogBySlug, fetchBlogs } from '@/lib/api';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import BlogDetailAdmin from '@/components/BlogDetailAdmin';
+import BlogCard from '@/components/BlogCard';
+import FaqSection from '@/components/FaqSection';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -48,6 +50,30 @@ export default async function BlogDetailPage({ params }: Props) {
   const views = blog.view_count ?? blog.viewCount ?? 0;
   const readTime = blog.read_time || Math.ceil((blog.content?.length || 0) / 1000);
 
+  // Fetch suggested blogs (same category, exclude current)
+  let suggestedBlogs: typeof blog[] = [];
+  try {
+    const related = await fetchBlogs(1, 6, blog.category);
+    suggestedBlogs = (related.blogs || [])
+      .filter((b) => b.slug !== blog.slug && b._id !== blog._id)
+      .slice(0, 3);
+  } catch {
+    // Silently fail — suggestions are optional
+  }
+
+  // If not enough from same category, fill with recent blogs
+  if (suggestedBlogs.length < 3) {
+    try {
+      const recent = await fetchBlogs(1, 6);
+      const extras = (recent.blogs || [])
+        .filter((b) => b.slug !== blog.slug && b._id !== blog._id && !suggestedBlogs.some((s) => s._id === b._id))
+        .slice(0, 3 - suggestedBlogs.length);
+      suggestedBlogs = [...suggestedBlogs, ...extras];
+    } catch {
+      // Silently fail
+    }
+  }
+
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Article',
@@ -67,6 +93,38 @@ export default async function BlogDetailPage({ params }: Props) {
       '@id': `https://welthwest.com/blogs/${slug}`,
     },
     keywords: blog.tags?.join(', '),
+  };
+
+  // FAQ structured data for SEO
+  const faqJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: [
+      {
+        '@type': 'Question',
+        name: 'What is WelthWest?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'WelthWest is a financial technology platform providing AI-powered stock screening, backtesting tools, market news aggregation, and expert financial blogs for Indian stock market investors.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'How often are blogs updated on WelthWest?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Our team of financial experts and analysts regularly publish blogs covering market analysis, trading strategies, investment tips, and economy updates relevant to Indian markets.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: 'Can I use WelthWest tools for free?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'WelthWest offers both free and premium features. Basic news, blogs, and market data are freely accessible. Advanced tools like AI Screener, backtesting, and the AI assistant are available with a premium subscription.',
+        },
+      },
+    ],
   };
 
   return (
@@ -159,6 +217,34 @@ export default async function BlogDetailPage({ params }: Props) {
           </div>
         )}
       </article>
+
+      {/* Suggested Blogs */}
+      {suggestedBlogs.length > 0 && (
+        <section className="border-t border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-dark-200">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+            <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white mb-2">
+              You May Also Like
+            </h2>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mb-8">
+              More insights from our experts
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {suggestedBlogs.map((b) => (
+                <BlogCard key={b._id || b.slug} blog={b} />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* FAQ Section */}
+      <FaqSection />
+
+      {/* FAQ structured data for SEO */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+      />
     </div>
   );
 }
