@@ -4,16 +4,16 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline';
 
-export default function NewsSearch({ currentQuery }: { currentQuery?: string }) {
+export default function NewsSearch({ currentQuery, basePath = '/news/live' }: { currentQuery?: string; basePath?: string }) {
   const [query, setQuery] = useState(currentQuery || '');
   const router = useRouter();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (query.trim()) {
-      router.push(`/news?q=${encodeURIComponent(query.trim())}`);
+      router.push(`${basePath}?q=${encodeURIComponent(query.trim())}`);
     } else {
-      router.push('/news');
+      router.push(basePath);
     }
   };
 

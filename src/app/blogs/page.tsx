@@ -3,6 +3,7 @@ import { fetchBlogs } from '@/lib/api';
 import BlogCard from '@/components/BlogCard';
 import AdminBlogBar from '@/components/AdminBlogBar';
 import EditBlogLoader from '@/components/EditBlogLoader';
+import TabNav from '@/components/TabNav';
 import Link from 'next/link';
 import { Suspense } from 'react';
 
@@ -56,9 +57,10 @@ export default async function BlogsPage({ searchParams }: Props) {
           <h1 className="text-3xl sm:text-4xl font-bold text-white mb-2">
             Financial Blogs
           </h1>
-          <p className="text-gray-300 max-w-2xl">
+          <p className="text-gray-300 max-w-2xl mb-6">
             Expert insights, market analysis, and investment strategies from our team.
           </p>
+          <TabNav />
         </div>
       </section>
 

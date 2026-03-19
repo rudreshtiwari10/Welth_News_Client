@@ -1,0 +1,253 @@
+import type { Metadata } from 'next';
+import { fetchMarketArticleBySlug } from '@/lib/api';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import ArticleCard from '@/components/ArticleCard';
+import FaqSection from '@/components/FaqSection';
+
+interface Props {
+  params: Promise<{ slug: string }>;
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  try {
+    const { article } = await fetchMarketArticleBySlug(slug);
+    return {
+      title: article.meta_title || `${article.title} | WelthWest Research`,
+      description: article.meta_description || article.summary || article.title,
+      keywords: article.tags,
+      openGraph: {
+        title: article.title,
+        description: article.summary || article.title,
+        type: 'article',
+        publishedTime: article.published_at,
+        images: article.image_url ? [{ url: article.image_url }] : [],
+      },
+    };
+  } catch {
+    return { title: 'Article Not Found | WelthWest' };
+  }
+}
+
+const SENTIMENT_COLORS = {
+  Bullish: 'bg-green-500/10 text-green-500 border-green-500/20',
+  Bearish: 'bg-red-500/10 text-red-500 border-red-500/20',
+  Neutral: 'bg-gray-500/10 text-gray-400 border-gray-500/20',
+};
+
+const IMPACT_COLORS = {
+  High: 'bg-red-500/10 text-red-400',
+  Medium: 'bg-yellow-500/10 text-yellow-400',
+  Low: 'bg-gray-500/10 text-gray-400',
+};
+
+const CATEGORY_LABELS: Record<string, string> = {
+  'market-pulse': 'Market Pulse',
+  'deep-analysis': 'Deep Analysis',
+  'stock-signals': 'Stock Signals',
+  'global-impact': 'Global Impact',
+};
+
+export default async function ArticleDetailPage({ params }: Props) {
+  const { slug } = await params;
+
+  let article, related;
+  try {
+    const res = await fetchMarketArticleBySlug(slug);
+    article = res.article;
+    related = res.related || [];
+  } catch {
+    notFound();
+  }
+
+  if (!article) notFound();
+
+  const date = article.published_at || article.created_at;
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: article.title,
+    description: article.summary || article.title,
+    author: {
+      '@type': 'Organization',
+      name: 'WelthWest Research Desk',
+    },
+    publisher: {
+      '@type': 'Organization',
+      name: 'WelthWest',
+      url: 'https://welthwest.com',
+    },
+    datePublished: article.published_at || undefined,
+    dateModified: article.updated_at || article.published_at || undefined,
+    image: article.image_url || undefined,
+    mainEntityOfPage: {
+      '@type': 'WebPage',
+      '@id': `https://welthwest.com/news/${slug}`,
+    },
+    keywords: article.tags?.join(', '),
+    about: {
+      '@type': 'Thing',
+      name: article.sector,
+    },
+  };
+
+  return (
+    <div className="min-h-screen">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+
+      {/* Hero */}
+      <section className="relative bg-gradient-to-br from-primary-900 via-dark-100 to-secondary-900 py-10 sm:py-14">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+          <Link
+            href="/news"
+            className="inline-flex items-center text-sm text-gray-300 hover:text-white mb-4 transition-colors"
+          >
+            <svg className="w-4 h-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            </svg>
+            Back to News & Analysis
+          </Link>
+
+          {/* Badges row */}
+          <div className="flex flex-wrap items-center gap-2 mb-3">
+            <span className="text-xs px-2.5 py-1 rounded-full bg-secondary-500/20 text-secondary-400 font-medium">
+              {CATEGORY_LABELS[article.category] || article.category}
+            </span>
+            <span className={`text-xs px-2.5 py-1 rounded-full border font-medium ${SENTIMENT_COLORS[article.sentiment] || SENTIMENT_COLORS.Neutral}`}>
+              {article.sentiment}
+            </span>
+            <span className={`text-xs px-2 py-1 rounded-full font-medium ${IMPACT_COLORS[article.impact_score] || ''}`}>
+              {article.impact_score} Impact
+            </span>
+            <span className="text-xs text-gray-400">
+              {article.time_horizon}
+            </span>
+          </div>
+
+          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-white leading-tight">
+            {article.title}
+          </h1>
+
+          <div className="mt-4 flex items-center gap-4 text-sm text-gray-400">
+            <span>WelthWest Research Desk</span>
+            {date && (
+              <span>
+                {new Date(date).toLocaleDateString('en-IN', {
+                  day: 'numeric',
+                  month: 'long',
+                  year: 'numeric',
+                })}
+              </span>
+            )}
+            <span>{article.view_count} views</span>
+          </div>
+        </div>
+      </section>
+
+      <article className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Key Takeaway */}
+        {article.key_takeaway && (
+          <div className="rounded-xl bg-primary-500/5 border border-primary-500/20 p-4 mb-8">
+            <p className="text-xs uppercase tracking-wider text-primary-400 font-semibold mb-1">Key Takeaway</p>
+            <p className="text-sm text-gray-300 leading-relaxed">{article.key_takeaway}</p>
+          </div>
+        )}
+
+        {/* Image */}
+        {article.image_url && (
+          <div className="rounded-xl overflow-hidden mb-8">
+            <img
+              src={article.image_url}
+              alt={article.title}
+              className="w-full h-64 sm:h-80 object-cover"
+            />
+          </div>
+        )}
+
+        {/* Summary */}
+        {article.summary && (
+          <p className="text-lg text-gray-500 dark:text-gray-400 mb-6 italic border-l-4 border-primary-500 pl-4">
+            {article.summary}
+          </p>
+        )}
+
+        {/* Affected Stocks */}
+        {article.affected_stocks && article.affected_stocks.length > 0 && (
+          <div className="flex flex-wrap gap-2 mb-6">
+            <span className="text-xs text-gray-500 self-center">Stocks:</span>
+            {article.affected_stocks.map((stock) => (
+              <span
+                key={stock}
+                className="text-xs px-2.5 py-1 rounded-full bg-primary-500/10 text-primary-400 font-medium"
+              >
+                {stock}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* Article Content */}
+        <div
+          className="prose prose-lg dark:prose-invert max-w-none
+            prose-headings:text-gray-900 dark:prose-headings:text-white
+            prose-p:text-gray-600 dark:prose-p:text-gray-300
+            prose-a:text-primary-500 hover:prose-a:text-primary-400
+            prose-strong:text-gray-900 dark:prose-strong:text-white
+            prose-code:bg-gray-100 dark:prose-code:bg-dark-50 prose-code:px-1 prose-code:rounded
+            prose-img:rounded-xl"
+          dangerouslySetInnerHTML={{ __html: article.content }}
+        />
+
+        {/* Tags */}
+        {article.tags && article.tags.length > 0 && (
+          <div className="mt-10 pt-6 border-t border-gray-200 dark:border-gray-800">
+            <div className="flex flex-wrap gap-2">
+              {article.tags.map((tag) => (
+                <span
+                  key={tag}
+                  className="text-xs px-3 py-1 rounded-full bg-gray-100 dark:bg-dark-50 text-gray-500 dark:text-gray-400"
+                >
+                  #{tag}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Disclaimer */}
+        <div className="mt-8 p-4 rounded-lg bg-gray-50 dark:bg-dark-100 border border-gray-200 dark:border-gray-800">
+          <p className="text-xs text-gray-400 leading-relaxed">
+            <strong>Disclaimer:</strong> This content is generated by WelthWest Research Desk based on publicly available reports and is for informational purposes only. It does not constitute financial advice, investment recommendations, or an offer to buy or sell securities. Always consult a qualified financial advisor before making investment decisions.
+          </p>
+        </div>
+      </article>
+
+      {/* Related Articles */}
+      {related && related.length > 0 && (
+        <section className="border-t border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-dark-200">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+            <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-white mb-2">
+              Related Analysis
+            </h2>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mb-8">
+              More insights from WelthWest Research Desk
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {related.map((r) => (
+                <ArticleCard key={r._id || r.slug} article={r} />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* FAQ Section */}
+      <FaqSection />
+    </div>
+  );
+}

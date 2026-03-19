@@ -67,3 +67,49 @@ export interface Category {
   name: string;
   icon: string;
 }
+
+export interface MarketArticle {
+  _id: string;
+  title: string;
+  slug: string;
+  content: string;
+  summary: string;
+  key_takeaway: string;
+  sentiment: 'Bullish' | 'Bearish' | 'Neutral';
+  impact_score: 'Low' | 'Medium' | 'High';
+  time_horizon: 'Short-term' | 'Long-term';
+  affected_stocks: string[];
+  sector: string;
+  category: 'market-pulse' | 'deep-analysis' | 'stock-signals' | 'global-impact';
+  tags: string[];
+  source_articles: string[];
+  meta_title: string;
+  meta_description: string;
+  image_url?: string;
+  status: 'draft' | 'published';
+  created_at: string;
+  published_at: string;
+  updated_at: string;
+  view_count: number;
+}
+
+export interface MarketArticlesResponse {
+  success: boolean;
+  articles: MarketArticle[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface MarketArticleResponse {
+  success: boolean;
+  article: MarketArticle;
+  related: MarketArticle[];
+}
+
+export interface MarketCategory {
+  id: string;
+  label: string;
+  count: number;
+}
