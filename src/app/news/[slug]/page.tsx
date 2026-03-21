@@ -3,6 +3,7 @@ import { fetchMarketArticleBySlug } from '@/lib/api';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import ArticleCard from '@/components/ArticleCard';
+import ArticleDetailAdmin from '@/components/ArticleDetailAdmin';
 import FaqSection from '@/components/FaqSection';
 
 interface Props {
@@ -171,18 +172,21 @@ export default async function ArticleDetailPage({ params }: Props) {
             {article.title}
           </h1>
 
-          <div className="mt-4 flex items-center gap-4 text-sm text-gray-400">
-            <span>WelthWest Research Desk</span>
-            {date && (
-              <span>
-                {new Date(date).toLocaleDateString('en-IN', {
-                  day: 'numeric',
-                  month: 'long',
-                  year: 'numeric',
-                })}
-              </span>
-            )}
-            <span>{article.view_count} views</span>
+          <div className="mt-4 flex items-center justify-between">
+            <div className="flex items-center gap-4 text-sm text-gray-400">
+              <span>WelthWest Research Desk</span>
+              {date && (
+                <span>
+                  {new Date(date).toLocaleDateString('en-IN', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric',
+                  })}
+                </span>
+              )}
+              <span>{article.view_count} views</span>
+            </div>
+            <ArticleDetailAdmin article={article} />
           </div>
         </div>
       </section>
