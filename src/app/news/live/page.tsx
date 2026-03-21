@@ -19,12 +19,14 @@ const CATEGORIES = [
   { id: 'all', label: 'All News' },
   { id: 'indian_markets', label: 'Indian Markets' },
   { id: 'global_markets', label: 'Global Markets' },
+  { id: 'trending', label: 'Trending' },
   { id: 'nse', label: 'NSE' },
-  { id: 'bse', label: 'BSE' },
-  { id: 'ipos', label: 'IPOs' },
   { id: 'economy', label: 'Economy' },
   { id: 'banking', label: 'Banking & Finance' },
-  { id: 'corporate', label: 'Corporate Results' },
+  { id: 'geopolitics', label: 'Geopolitics' },
+  { id: 'tech', label: 'Tech' },
+  { id: 'crypto', label: 'Crypto' },
+  { id: 'ipos', label: 'IPOs' },
 ];
 
 interface Props {
