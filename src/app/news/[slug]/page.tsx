@@ -13,16 +13,32 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   try {
     const { article } = await fetchMarketArticleBySlug(slug);
+    const title = article.meta_title || `${article.title} | WelthWest Research`;
+    const description = article.meta_description || article.summary || article.title;
     return {
-      title: article.meta_title || `${article.title} | WelthWest Research`,
-      description: article.meta_description || article.summary || article.title,
+      title,
+      description,
       keywords: article.tags,
+      alternates: {
+        canonical: `https://welthwest.com/news/${slug}`,
+      },
       openGraph: {
         title: article.title,
-        description: article.summary || article.title,
+        description,
         type: 'article',
         publishedTime: article.published_at,
-        images: article.image_url ? [{ url: article.image_url }] : [],
+        modifiedTime: article.updated_at || article.published_at,
+        authors: ['WelthWest Research Desk'],
+        section: article.sector,
+        tags: article.tags,
+        url: `https://welthwest.com/news/${slug}`,
+        images: article.image_url ? [{ url: article.image_url, width: 1200, height: 630 }] : [],
+      },
+      twitter: {
+        card: 'summary_large_image',
+        title: article.title,
+        description,
+        images: article.image_url ? [article.image_url] : [],
       },
     };
   } catch {
@@ -67,17 +83,22 @@ export default async function ArticleDetailPage({ params }: Props) {
 
   const jsonLd = {
     '@context': 'https://schema.org',
-    '@type': 'Article',
+    '@type': 'NewsArticle',
     headline: article.title,
     description: article.summary || article.title,
     author: {
       '@type': 'Organization',
       name: 'WelthWest Research Desk',
+      url: 'https://welthwest.com',
     },
     publisher: {
       '@type': 'Organization',
       name: 'WelthWest',
       url: 'https://welthwest.com',
+      logo: {
+        '@type': 'ImageObject',
+        url: 'https://welthwest.com/logo.png',
+      },
     },
     datePublished: article.published_at || undefined,
     dateModified: article.updated_at || article.published_at || undefined,
@@ -87,10 +108,23 @@ export default async function ArticleDetailPage({ params }: Props) {
       '@id': `https://welthwest.com/news/${slug}`,
     },
     keywords: article.tags?.join(', '),
+    articleSection: article.sector,
     about: {
       '@type': 'Thing',
       name: article.sector,
     },
+    inLanguage: 'en-IN',
+    isAccessibleForFree: true,
+  };
+
+  const breadcrumbLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://welthwest.com' },
+      { '@type': 'ListItem', position: 2, name: 'News & Analysis', item: 'https://welthwest.com/news' },
+      { '@type': 'ListItem', position: 3, name: article.title },
+    ],
   };
 
   return (
@@ -98,6 +132,10 @@ export default async function ArticleDetailPage({ params }: Props) {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
       />
 
       {/* Hero */}

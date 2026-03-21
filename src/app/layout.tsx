@@ -42,10 +42,46 @@ export const metadata: Metadata = {
   },
 };
 
+const organizationLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Organization',
+  name: 'WelthWest',
+  url: 'https://welthwest.com',
+  logo: 'https://welthwest.com/logo.png',
+  description: 'AI-powered market intelligence platform for Indian equity traders. Features WelthAI Assistant, Welth Market Regime (AI Screener), Backtesting Engine, market news & analysis, and expert financial blogs.',
+  foundingDate: '2024',
+  sameAs: [
+    'https://x.com/WelthWest',
+    'https://www.linkedin.com/company/108673007',
+    'https://www.youtube.com/@WelthWest',
+    'https://www.instagram.com/welthwest',
+  ],
+};
+
+const websiteLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'WelthWest',
+  url: 'https://welthwest.com',
+  description: 'AI-powered financial news intelligence and market analysis for Indian investors',
+  publisher: {
+    '@type': 'Organization',
+    name: 'WelthWest',
+  },
+};
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="dark">
       <body className={`${inter.className} bg-white dark:bg-dark-200 text-gray-900 dark:text-gray-100 min-h-screen flex flex-col`}>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationLd) }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteLd) }}
+        />
         <ThemeProvider>
           <AdminProvider>
             <Header />

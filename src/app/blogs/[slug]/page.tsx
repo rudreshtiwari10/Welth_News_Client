@@ -14,17 +14,32 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   try {
     const { blog } = await fetchBlogBySlug(slug);
+    const title = blog.meta_title || `${blog.title} | WelthWest Blog`;
+    const description = blog.meta_description || blog.summary || blog.title;
+    const image = blog.image_url || blog.imageUrl;
     return {
-      title: blog.meta_title || `${blog.title} | WelthWest Blog`,
-      description: blog.meta_description || blog.summary || blog.title,
+      title,
+      description,
       keywords: blog.tags,
+      alternates: {
+        canonical: `https://welthwest.com/blogs/${slug}`,
+      },
       openGraph: {
         title: blog.title,
-        description: blog.summary || blog.title,
+        description,
         type: 'article',
         publishedTime: blog.published_at || blog.publishedAt,
         authors: [blog.author],
-        images: blog.image_url || blog.imageUrl ? [{ url: (blog.image_url || blog.imageUrl)! }] : [],
+        section: blog.category,
+        tags: blog.tags,
+        url: `https://welthwest.com/blogs/${slug}`,
+        images: image ? [{ url: image, width: 1200, height: 630 }] : [],
+      },
+      twitter: {
+        card: 'summary_large_image',
+        title: blog.title,
+        description,
+        images: image ? [image] : [],
       },
     };
   } catch {
@@ -76,7 +91,7 @@ export default async function BlogDetailPage({ params }: Props) {
 
   const jsonLd = {
     '@context': 'https://schema.org',
-    '@type': 'Article',
+    '@type': 'BlogPosting',
     headline: blog.title,
     description: blog.summary || blog.title,
     author: { '@type': 'Person', name: blog.author },
@@ -84,6 +99,7 @@ export default async function BlogDetailPage({ params }: Props) {
       '@type': 'Organization',
       name: 'WelthWest',
       url: 'https://welthwest.com',
+      logo: { '@type': 'ImageObject', url: 'https://welthwest.com/logo.png' },
     },
     datePublished: date || undefined,
     dateModified: blog.updated_at || date || undefined,
@@ -93,6 +109,19 @@ export default async function BlogDetailPage({ params }: Props) {
       '@id': `https://welthwest.com/blogs/${slug}`,
     },
     keywords: blog.tags?.join(', '),
+    articleSection: blog.category,
+    inLanguage: 'en-IN',
+    isAccessibleForFree: true,
+  };
+
+  const breadcrumbLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://welthwest.com' },
+      { '@type': 'ListItem', position: 2, name: 'Blogs', item: 'https://welthwest.com/blogs' },
+      { '@type': 'ListItem', position: 3, name: blog.title },
+    ],
   };
 
   // FAQ structured data for SEO
@@ -132,6 +161,10 @@ export default async function BlogDetailPage({ params }: Props) {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }}
       />
       <section className="relative bg-gradient-to-br from-secondary-900 via-dark-100 to-primary-900 py-10 sm:py-14">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
