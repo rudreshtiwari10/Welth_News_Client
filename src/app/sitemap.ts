@@ -1,14 +1,65 @@
 import type { MetadataRoute } from 'next';
-import { fetchBlogs, fetchMarketArticles } from '@/lib/api';
+import { fetchBlogs } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';
 
 const BASE_URL = 'https://welthwest.com';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://server.welthwest.com/api';
 
 function safeDate(dateStr?: string | null): Date {
   if (!dateStr) return new Date();
   const d = new Date(dateStr);
   return isNaN(d.getTime()) ? new Date() : d;
+}
+
+/**
+ * Fetch market articles with a generous timeout (30s) for sitemap generation.
+ * The default fetchWithTimeout (8s) is too short for large result sets.
+ */
+async function fetchAllArticlesForSitemap(): Promise<
+  { slug: string; updated_at?: string; published_at?: string }[]
+> {
+  const PAGE_SIZE = 100;
+  const allArticles: { slug: string; updated_at?: string; published_at?: string }[] = [];
+
+  // First request to get total count
+  const firstRes = await fetch(
+    `${API_URL}/markets/articles?page=1&limit=${PAGE_SIZE}`,
+    { signal: AbortSignal.timeout(30000), cache: 'no-store' },
+  );
+  if (!firstRes.ok) return [];
+  const firstData = await firstRes.json();
+  const articles = firstData.articles || [];
+  allArticles.push(...articles);
+
+  const totalPages = firstData.totalPages || 1;
+  if (totalPages <= 1) return allArticles;
+
+  // Fetch remaining pages in parallel (batches of 5 to avoid overwhelming the server)
+  const remainingPages = Array.from({ length: totalPages - 1 }, (_, i) => i + 2);
+  const BATCH_SIZE = 5;
+
+  for (let i = 0; i < remainingPages.length; i += BATCH_SIZE) {
+    const batch = remainingPages.slice(i, i + BATCH_SIZE);
+    const results = await Promise.allSettled(
+      batch.map(async (page) => {
+        const res = await fetch(
+          `${API_URL}/markets/articles?page=${page}&limit=${PAGE_SIZE}`,
+          { signal: AbortSignal.timeout(30000), cache: 'no-store' },
+        );
+        if (!res.ok) return [];
+        const data = await res.json();
+        return data.articles || [];
+      }),
+    );
+    for (const result of results) {
+      if (result.status === 'fulfilled') {
+        allArticles.push(...result.value);
+      }
+    }
+  }
+
+  return allArticles;
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -67,13 +118,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // ── Dynamic market article/news pages ─────────────────────────────────────
   let articlePages: MetadataRoute.Sitemap = [];
   try {
-    const data = await fetchMarketArticles(1, 1000);
-    articlePages = (data.articles || []).map((article) => ({
-      url: `${BASE_URL}/news/${article.slug}`,
-      lastModified: safeDate(article.updated_at || article.published_at),
-      changeFrequency: 'daily' as const,
-      priority: 0.8,
-    }));
+    const articles = await fetchAllArticlesForSitemap();
+    articlePages = articles
+      .filter((a) => a.slug)
+      .map((article) => ({
+        url: `${BASE_URL}/news/${article.slug}`,
+        lastModified: safeDate(article.updated_at || article.published_at),
+        changeFrequency: 'daily' as const,
+        priority: 0.8,
+      }));
   } catch {
     // Sitemap still works without articles if API is down
   }
