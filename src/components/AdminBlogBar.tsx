@@ -457,7 +457,7 @@ export default function AdminBlogBar() {
         </div>
       )}
 
-      {/* Delete Confirmation Modal */}
+      {/* Delete Confirmation eModal */}
       {deleteTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
           <div className="bg-dark-100 border border-gray-700 rounded-2xl p-6 max-w-md w-full mx-4 shadow-2xl">
