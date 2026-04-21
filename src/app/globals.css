@@ -1,3 +1,283 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ---------------------------------------------------------------------------
+   Rich blog article styling
+   Applied via the `.blog-rich` wrapper in BlogContent. Targets raw HTML so
+   plain authored content (<h2>, <p>, <ul>, <blockquote>...) looks engaging
+   without requiring authors to change how they write.
+--------------------------------------------------------------------------- */
+@layer components {
+  .blog-rich {
+    @apply text-gray-700 dark:text-gray-300;
+    font-size: 1.0625rem;
+    line-height: 1.85;
+  }
+
+  /* Paragraphs --------------------------------------------------------- */
+  .blog-rich p {
+    @apply mb-6;
+    font-size: 1.0625rem;
+    line-height: 1.85;
+  }
+
+  .blog-rich > p:first-of-type {
+    @apply text-lg md:text-xl leading-[1.8] text-gray-800 dark:text-gray-200;
+  }
+
+  /* Drop cap on the very first paragraph */
+  .blog-rich > p:first-of-type::first-letter {
+    @apply float-left mr-3 mt-1 font-extrabold leading-none;
+    font-size: 4.25rem;
+    background: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    padding-right: 0.25rem;
+  }
+
+  /* Headings ----------------------------------------------------------- */
+  .blog-rich h1 {
+    @apply text-3xl md:text-4xl font-bold text-gray-900 dark:text-white mt-14 mb-6 tracking-tight;
+  }
+
+  .blog-rich h2 {
+    @apply text-2xl md:text-3xl font-bold text-gray-900 dark:text-white mt-12 mb-5 pb-3 tracking-tight;
+    border-bottom: 1px solid rgba(139, 92, 246, 0.25);
+    position: relative;
+  }
+
+  .blog-rich h2::before {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: 0;
+    width: 4rem;
+    height: 2px;
+    background: linear-gradient(90deg, #8b5cf6, #ec4899);
+    border-radius: 2px;
+  }
+
+  .blog-rich h3 {
+    @apply text-xl md:text-2xl font-semibold text-gray-900 dark:text-white mt-10 mb-4 flex items-center gap-3;
+  }
+
+  .blog-rich h3::before {
+    content: '';
+    display: inline-block;
+    width: 0.25rem;
+    height: 1.5rem;
+    background: linear-gradient(180deg, #8b5cf6, #ec4899);
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  .blog-rich h4 {
+    @apply text-lg md:text-xl font-semibold text-gray-900 dark:text-white mt-8 mb-3;
+  }
+
+  /* Inline styles ------------------------------------------------------ */
+  .blog-rich strong,
+  .blog-rich b {
+    @apply font-semibold text-gray-900 dark:text-white;
+  }
+
+  .blog-rich em,
+  .blog-rich i {
+    @apply italic;
+  }
+
+  .blog-rich a {
+    @apply text-secondary-500 dark:text-secondary-400 underline decoration-secondary-400/40 underline-offset-[3px] transition-colors;
+  }
+
+  .blog-rich a:hover {
+    @apply text-secondary-600 dark:text-secondary-300 decoration-secondary-500;
+  }
+
+  .blog-rich mark {
+    @apply px-1 rounded;
+    background: linear-gradient(180deg, transparent 60%, rgba(251, 191, 36, 0.45) 60%);
+    color: inherit;
+  }
+
+  .blog-rich :not(pre) > code {
+    @apply px-1.5 py-0.5 rounded font-mono text-[0.9em];
+    background: rgba(139, 92, 246, 0.12);
+    color: #7c3aed;
+  }
+  .dark .blog-rich :not(pre) > code {
+    background: rgba(139, 92, 246, 0.18);
+    color: #c4b5fd;
+  }
+
+  /* Code blocks -------------------------------------------------------- */
+  .blog-rich pre {
+    @apply my-8 overflow-x-auto rounded-xl p-5 text-sm leading-relaxed;
+    background: #0b1220;
+    border: 1px solid rgba(139, 92, 246, 0.15);
+    box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.45);
+  }
+
+  .blog-rich pre code {
+    @apply font-mono text-gray-100;
+    background: transparent;
+    padding: 0;
+  }
+
+  /* Blockquotes as pull-quotes ---------------------------------------- */
+  .blog-rich blockquote {
+    @apply relative my-8 py-2 pl-10 pr-5 text-lg md:text-xl italic text-gray-800 dark:text-gray-100 leading-relaxed;
+    border-left: 4px solid #8b5cf6;
+    background: linear-gradient(
+      90deg,
+      rgba(139, 92, 246, 0.06) 0%,
+      rgba(139, 92, 246, 0) 60%
+    );
+    border-radius: 0 0.5rem 0.5rem 0;
+  }
+
+  .blog-rich blockquote::before {
+    content: '\201C';
+    position: absolute;
+    top: -0.5rem;
+    left: 0.5rem;
+    font-size: 4rem;
+    line-height: 1;
+    font-family: Georgia, 'Times New Roman', serif;
+    color: rgba(139, 92, 246, 0.35);
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .blog-rich blockquote p {
+    @apply mb-2;
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  .blog-rich blockquote p:last-child {
+    @apply mb-0;
+  }
+
+  /* Lists -------------------------------------------------------------- */
+  .blog-rich ul,
+  .blog-rich ol {
+    @apply my-6 pl-1 space-y-3;
+  }
+
+  .blog-rich ul > li {
+    @apply relative pl-7 text-gray-700 dark:text-gray-300 leading-relaxed;
+    list-style: none;
+  }
+
+  .blog-rich ul > li::before {
+    content: '';
+    position: absolute;
+    left: 0.25rem;
+    top: 0.7em;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    background: linear-gradient(135deg, #8b5cf6, #ec4899);
+    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.12);
+  }
+
+  .blog-rich ol {
+    counter-reset: blog-counter;
+  }
+
+  .blog-rich ol > li {
+    @apply relative pl-11 text-gray-700 dark:text-gray-300 leading-relaxed;
+    list-style: none;
+    counter-increment: blog-counter;
+  }
+
+  .blog-rich ol > li::before {
+    content: counter(blog-counter);
+    position: absolute;
+    left: 0;
+    top: 0.05em;
+    width: 1.75rem;
+    height: 1.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #7c3aed;
+    background: rgba(139, 92, 246, 0.15);
+    border-radius: 9999px;
+    line-height: 1;
+  }
+  .dark .blog-rich ol > li::before {
+    color: #c4b5fd;
+    background: rgba(139, 92, 246, 0.2);
+  }
+
+  .blog-rich li > ul,
+  .blog-rich li > ol {
+    @apply mt-3 mb-2;
+  }
+
+  /* Images ------------------------------------------------------------- */
+  .blog-rich img {
+    @apply my-8 mx-auto rounded-xl shadow-lg;
+    max-width: 100%;
+    height: auto;
+    border: 1px solid rgba(139, 92, 246, 0.1);
+  }
+
+  .blog-rich figure {
+    @apply my-8;
+  }
+
+  .blog-rich figure figcaption {
+    @apply mt-3 text-center text-sm italic text-gray-500 dark:text-gray-400;
+  }
+
+  /* Horizontal rule --------------------------------------------------- */
+  .blog-rich hr {
+    @apply my-12 border-0 flex items-center justify-center;
+    height: 1.5rem;
+    background: transparent;
+    position: relative;
+  }
+
+  .blog-rich hr::before {
+    content: '\2022 \2022 \2022';
+    letter-spacing: 0.6rem;
+    color: #8b5cf6;
+    font-size: 0.85rem;
+    opacity: 0.7;
+  }
+
+  /* Tables ------------------------------------------------------------- */
+  .blog-rich table {
+    @apply my-8 w-full text-left border-collapse overflow-hidden rounded-xl;
+    border: 1px solid rgba(139, 92, 246, 0.15);
+  }
+
+  .blog-rich th {
+    @apply px-4 py-3 text-sm font-semibold text-gray-900 dark:text-white;
+    background: rgba(139, 92, 246, 0.08);
+  }
+
+  .blog-rich td {
+    @apply px-4 py-3 text-sm text-gray-700 dark:text-gray-300 border-t border-gray-200 dark:border-gray-800;
+  }
+
+  .blog-rich tr:hover td {
+    background: rgba(139, 92, 246, 0.04);
+  }
+
+  /* Spacing clean-up for first/last children */
+  .blog-rich > *:first-child {
+    margin-top: 0;
+  }
+
+  .blog-rich > *:last-child {
+    margin-bottom: 0;
+  }
+}

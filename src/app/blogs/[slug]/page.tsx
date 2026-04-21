@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import BlogDetailAdmin from '@/components/BlogDetailAdmin';
 import BlogCard from '@/components/BlogCard';
+import BlogContent from '@/components/BlogContent';
 import FaqSection from '@/components/FaqSection';
 
 interface Props {
@@ -219,21 +220,15 @@ export default async function BlogDetailPage({ params }: Props) {
         )}
 
         {blog.summary && (
-          <p className="text-lg text-gray-500 dark:text-gray-400 mb-6 italic border-l-4 border-secondary-500 pl-4">
-            {blog.summary}
-          </p>
+          <div className="relative mb-10">
+            <div className="absolute -left-1 top-0 bottom-0 w-1 rounded-full bg-gradient-to-b from-secondary-500 to-pink-500" />
+            <p className="pl-6 text-lg md:text-xl text-gray-600 dark:text-gray-300 italic leading-relaxed">
+              {blog.summary}
+            </p>
+          </div>
         )}
 
-        <div
-          className="prose prose-lg dark:prose-invert max-w-none
-            prose-headings:text-gray-900 dark:prose-headings:text-white
-            prose-p:text-gray-600 dark:prose-p:text-gray-300
-            prose-a:text-primary-500 hover:prose-a:text-primary-400
-            prose-strong:text-gray-900 dark:prose-strong:text-white
-            prose-code:bg-gray-100 dark:prose-code:bg-dark-50 prose-code:px-1 prose-code:rounded
-            prose-img:rounded-xl"
-          dangerouslySetInnerHTML={{ __html: blog.content }}
-        />
+        <BlogContent html={blog.content} />
 
         {blog.tags && blog.tags.length > 0 && (
           <div className="mt-10 pt-6 border-t border-gray-200 dark:border-gray-800">
