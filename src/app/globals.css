@@ -128,12 +128,12 @@
 
   /* Blockquotes as pull-quotes ---------------------------------------- */
   .blog-rich blockquote {
-    @apply relative my-8 py-2 pl-10 pr-5 text-lg md:text-xl italic text-gray-800 dark:text-gray-100 leading-relaxed;
+    @apply relative my-8 py-4 pl-10 pr-5 text-base md:text-lg not-italic text-gray-800 dark:text-gray-100 leading-relaxed;
     border-left: 4px solid #8b5cf6;
     background: linear-gradient(
       90deg,
-      rgba(139, 92, 246, 0.06) 0%,
-      rgba(139, 92, 246, 0) 60%
+      rgba(139, 92, 246, 0.08) 0%,
+      rgba(139, 92, 246, 0) 70%
     );
     border-radius: 0 0.5rem 0.5rem 0;
   }
@@ -141,9 +141,9 @@
   .blog-rich blockquote::before {
     content: '\201C';
     position: absolute;
-    top: -0.5rem;
+    top: -0.25rem;
     left: 0.5rem;
-    font-size: 4rem;
+    font-size: 3.5rem;
     line-height: 1;
     font-family: Georgia, 'Times New Roman', serif;
     color: rgba(139, 92, 246, 0.35);
@@ -159,6 +159,43 @@
 
   .blog-rich blockquote p:last-child {
     @apply mb-0;
+  }
+
+  /* Callout variants (set by content enricher via data-callout) */
+  .blog-rich blockquote[data-callout='note'] {
+    border-left-color: #3b82f6;
+    background: linear-gradient(
+      90deg,
+      rgba(59, 130, 246, 0.1) 0%,
+      rgba(59, 130, 246, 0) 70%
+    );
+  }
+  .blog-rich blockquote[data-callout='note']::before {
+    color: rgba(59, 130, 246, 0.4);
+  }
+
+  .blog-rich blockquote[data-callout='warning'] {
+    border-left-color: #f59e0b;
+    background: linear-gradient(
+      90deg,
+      rgba(245, 158, 11, 0.12) 0%,
+      rgba(245, 158, 11, 0) 70%
+    );
+  }
+  .blog-rich blockquote[data-callout='warning']::before {
+    color: rgba(245, 158, 11, 0.45);
+  }
+
+  .blog-rich blockquote[data-callout='success'] {
+    border-left-color: #10b981;
+    background: linear-gradient(
+      90deg,
+      rgba(16, 185, 129, 0.1) 0%,
+      rgba(16, 185, 129, 0) 70%
+    );
+  }
+  .blog-rich blockquote[data-callout='success']::before {
+    color: rgba(16, 185, 129, 0.45);
   }
 
   /* Lists -------------------------------------------------------------- */

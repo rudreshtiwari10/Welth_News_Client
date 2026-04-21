@@ -1,19 +1,172 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 interface Props {
   html: string;
 }
 
+/* ---------------------------------------------------------------------------
+   Content enricher
+   Blog authors often write content with newlines as separators and no HTML
+   tags — which HTML collapses into a wall of text. This enricher splits on
+   those newlines and promotes each line into a proper element based on
+   heuristics (heading emojis, Why/How openers, bullet markers, callout
+   emojis). Any already-well-structured HTML (3+ <p> tags) passes through
+   untouched.
+--------------------------------------------------------------------------- */
+
+// Emojis commonly used to mark section headings
+const HEADING_EMOJI_RE =
+  /^(🎯|💡|📊|🔄|🚀|⚡|🆚|🧠|🎓|✨|📈|📉|💰|🔍|💼|🌟|⭐|🛡️|🏆|🎨|🔮|🌍|📝|🔑|⚖️|🧩|💎|📌|🎁|🏅|📖|📚|🔥|🧭|📣|🏦|💹|🕰️)/u;
+// Callout / example markers
+const CALLOUT_EMOJI_RE = /^(👉|➡️|💬|🗣️|📢|🎙️|💭)/u;
+// Warning / caution markers
+const WARNING_EMOJI_RE = /^(⚠️|❗|❌|🚫|🛑)/u;
+// Success / positive markers
+const SUCCESS_EMOJI_RE = /^(✅|✔️|☑️|💚)/u;
+
+// Words that very often start a heading/subheading
+const HEADING_STARTER_RE =
+  /^(Why|How|What|When|Where|Who|The|Our|Key|Top|Best|Worst|Introduction|Conclusion|Summary|Overview|Takeaway|Pros|Cons)\b/i;
+
+function stripInlineTags(s: string): string {
+  return s.replace(/<[^>]+>/g, '').trim();
+}
+
+function detectHeadingLevel(line: string): 0 | 2 | 3 {
+  const plain = stripInlineTags(line);
+  if (!plain || plain.length > 110) return 0;
+  if (/[.?!,;:]$/.test(plain) && !HEADING_EMOJI_RE.test(plain)) return 0;
+
+  if (HEADING_EMOJI_RE.test(plain)) {
+    // Parenthetical sub-label like "(Traditional Approach)" -> h3
+    return /\([^)]{3,40}\)/.test(plain) ? 3 : 2;
+  }
+
+  if (plain.length <= 80 && HEADING_STARTER_RE.test(plain)) {
+    return 3;
+  }
+
+  // Short line with mostly capitalized words -> probable heading
+  if (plain.length <= 70) {
+    const words = plain.split(/\s+/).filter(Boolean);
+    if (words.length >= 2 && words.length <= 10) {
+      const caps = words.filter((w) => /^[A-Z]/.test(w)).length;
+      if (caps / words.length >= 0.6) return 3;
+    }
+  }
+
+  return 0;
+}
+
+function enrichContent(raw: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+
+  // Already well-structured HTML? Leave it alone.
+  const pCount = (trimmed.match(/<p[\s>]/gi) || []).length;
+  const headingCount = (trimmed.match(/<h[1-6][\s>]/gi) || []).length;
+  if (pCount >= 3 || (pCount >= 1 && headingCount >= 1)) {
+    return trimmed;
+  }
+
+  // Normalize block-level tags into newlines, preserve inline tags
+  const normalized = trimmed
+    .replace(/\r\n/g, '\n')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>\s*<p[^>]*>/gi, '\n\n')
+    .replace(/<\/?(p|div|section|article|main|header|footer)[^>]*>/gi, '\n')
+    .replace(/<\/(h[1-6]|blockquote|ul|ol|li|pre)>/gi, '\n')
+    .replace(/<(h[1-6]|li|blockquote|ul|ol|pre)[^>]*>/gi, '\n');
+
+  const lines = normalized
+    .split(/\n+/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  if (lines.length === 0) return '';
+
+  const parts: string[] = [];
+  let ul: string[] = [];
+  let ol: string[] = [];
+
+  const flushUl = () => {
+    if (ul.length) {
+      parts.push(`<ul>${ul.map((i) => `<li>${i}</li>`).join('')}</ul>`);
+      ul = [];
+    }
+  };
+  const flushOl = () => {
+    if (ol.length) {
+      parts.push(`<ol>${ol.map((i) => `<li>${i}</li>`).join('')}</ol>`);
+      ol = [];
+    }
+  };
+  const flushLists = () => {
+    flushUl();
+    flushOl();
+  };
+
+  for (const line of lines) {
+    // Explicit bullet markers
+    if (/^[-•*]\s+/.test(line)) {
+      flushOl();
+      ul.push(line.replace(/^[-•*]\s+/, ''));
+      continue;
+    }
+
+    // Explicit numbered list
+    if (/^\d+[.)]\s+/.test(line)) {
+      flushUl();
+      ol.push(line.replace(/^\d+[.)]\s+/, ''));
+      continue;
+    }
+
+    flushLists();
+
+    // Callouts based on emoji prefix
+    if (CALLOUT_EMOJI_RE.test(line)) {
+      parts.push(`<blockquote data-callout="note"><p>${line}</p></blockquote>`);
+      continue;
+    }
+    if (WARNING_EMOJI_RE.test(line)) {
+      parts.push(`<blockquote data-callout="warning"><p>${line}</p></blockquote>`);
+      continue;
+    }
+    if (SUCCESS_EMOJI_RE.test(line)) {
+      parts.push(`<blockquote data-callout="success"><p>${line}</p></blockquote>`);
+      continue;
+    }
+
+    const level = detectHeadingLevel(line);
+    if (level === 2) {
+      parts.push(`<h2>${line}</h2>`);
+      continue;
+    }
+    if (level === 3) {
+      parts.push(`<h3>${line}</h3>`);
+      continue;
+    }
+
+    parts.push(`<p>${line}</p>`);
+  }
+
+  flushLists();
+  return parts.join('\n');
+}
+
 export default function BlogContent({ html }: Props) {
   const [progress, setProgress] = useState(0);
+
+  const enriched = useMemo(() => enrichContent(html), [html]);
 
   useEffect(() => {
     const onScroll = () => {
       const doc = document.documentElement;
       const total = doc.scrollHeight - window.innerHeight;
-      const pct = total > 0 ? Math.min(100, Math.max(0, (window.scrollY / total) * 100)) : 0;
+      const pct =
+        total > 0 ? Math.min(100, Math.max(0, (window.scrollY / total) * 100)) : 0;
       setProgress(pct);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -41,7 +194,7 @@ export default function BlogContent({ html }: Props) {
 
       <div
         className="blog-rich max-w-none"
-        dangerouslySetInnerHTML={{ __html: html }}
+        dangerouslySetInnerHTML={{ __html: enriched }}
       />
     </>
   );
