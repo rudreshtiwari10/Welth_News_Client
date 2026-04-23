@@ -12,21 +12,16 @@ interface Props {
    tags — which HTML collapses into a wall of text. This enricher splits on
    those newlines and promotes each line into a proper element based on
    heuristics (heading emojis, Why/How openers, bullet markers, callout
-   emojis). Any already-well-structured HTML (3+ <p> tags) passes through
-   untouched.
+   emojis). Any content that already has block-level HTML structure passes
+   through untouched.
 --------------------------------------------------------------------------- */
 
-// Emojis commonly used to mark section headings
 const HEADING_EMOJI_RE =
   /^(🎯|💡|📊|🔄|🚀|⚡|🆚|🧠|🎓|✨|📈|📉|💰|🔍|💼|🌟|⭐|🛡️|🏆|🎨|🔮|🌍|📝|🔑|⚖️|🧩|💎|📌|🎁|🏅|📖|📚|🔥|🧭|📣|🏦|💹|🕰️)/u;
-// Callout / example markers
 const CALLOUT_EMOJI_RE = /^(👉|➡️|💬|🗣️|📢|🎙️|💭)/u;
-// Warning / caution markers
 const WARNING_EMOJI_RE = /^(⚠️|❗|❌|🚫|🛑)/u;
-// Success / positive markers
 const SUCCESS_EMOJI_RE = /^(✅|✔️|☑️|💚)/u;
 
-// Words that very often start a heading/subheading
 const HEADING_STARTER_RE =
   /^(Why|How|What|When|Where|Who|The|Our|Key|Top|Best|Worst|Introduction|Conclusion|Summary|Overview|Takeaway|Pros|Cons)\b/i;
 
@@ -49,13 +44,60 @@ function stripDocumentWrappers(s: string): string {
     .trim();
 }
 
+// Normalize characters that break HTML parsing but are invisible or look
+// like ASCII equivalents. Smart/curly quotes from word processors and LLM
+// output are the most common offender: when they appear as attribute
+// delimiters the parser fails on the first tag so the entire opening
+// `<div style="...">` leaks as text instead of being parsed as a tag.
+function sanitizePastedHtml(raw: string): string {
+  let s = raw;
+
+  // Strip leading invisible chars that prevent the first tag from parsing.
+  // ﻿ = BOM, ​-‍ = zero-width chars, ⁠ = word joiner.
+  s = s.replace(/^[﻿​‌‍⁠\s]+/, '');
+
+  // Inside HTML tag brackets only, normalize smart quotes and non-breaking
+  // spaces to their ASCII equivalents. We intentionally do NOT touch text
+  // content — curly quotes in prose are fine; they only break parsing when
+  // they appear as attribute delimiters or values.
+  // ‘-‛ = single curly, ′ = prime.
+  // “-‟ = double curly, ″ = double prime.
+  //   = non-breaking space.
+  s = s.replace(/<[^>]*>/g, (tag) =>
+    tag
+      .replace(/[‘’‚‛′]/g, "'")
+      .replace(/[“”„‟″]/g, '"')
+      .replace(/ /g, ' '),
+  );
+
+  return s;
+}
+
+// Final safety net: let the browser's own HTML parser rebuild the markup.
+// If the pasted HTML has any residual malformed tags, DOMParser will either
+// heal or drop them, which prevents the "HTML leaks as text" failure mode.
+// Only callable on the client (DOMParser isn't available during SSR).
+function browserNormalizeHtml(s: string): string {
+  if (typeof window === 'undefined' || typeof DOMParser === 'undefined') {
+    return s;
+  }
+  try {
+    const doc = new DOMParser().parseFromString(
+      `<!DOCTYPE html><html><body>${s}</body></html>`,
+      'text/html',
+    );
+    return doc.body.innerHTML;
+  } catch {
+    return s;
+  }
+}
+
 function detectHeadingLevel(line: string): 0 | 2 | 3 {
   const plain = stripInlineTags(line);
   if (!plain || plain.length > 110) return 0;
   if (/[.?!,;:]$/.test(plain) && !HEADING_EMOJI_RE.test(plain)) return 0;
 
   if (HEADING_EMOJI_RE.test(plain)) {
-    // Parenthetical sub-label like "(Traditional Approach)" -> h3
     return /\([^)]{3,40}\)/.test(plain) ? 3 : 2;
   }
 
@@ -63,7 +105,6 @@ function detectHeadingLevel(line: string): 0 | 2 | 3 {
     return 3;
   }
 
-  // Short line with mostly capitalized words -> probable heading
   if (plain.length <= 70) {
     const words = plain.split(/\s+/).filter(Boolean);
     if (words.length >= 2 && words.length <= 10) {
@@ -76,7 +117,8 @@ function detectHeadingLevel(line: string): 0 | 2 | 3 {
 }
 
 function enrichContent(raw: string): string {
-  const cleaned = stripDocumentWrappers((raw || '').trim());
+  const sanitized = sanitizePastedHtml((raw || '').trim());
+  const cleaned = stripDocumentWrappers(sanitized);
   if (!cleaned) return '';
 
   // If the content contains ANY block-level HTML tag, treat as author-written
@@ -88,10 +130,7 @@ function enrichContent(raw: string): string {
     );
   if (hasBlockHtml) return cleaned;
 
-  const trimmed = cleaned;
-
-  // Normalize block-level tags into newlines, preserve inline tags
-  const normalized = trimmed
+  const normalized = cleaned
     .replace(/\r\n/g, '\n')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/p>\s*<p[^>]*>/gi, '\n\n')
@@ -128,14 +167,12 @@ function enrichContent(raw: string): string {
   };
 
   for (const line of lines) {
-    // Explicit bullet markers
     if (/^[-•*]\s+/.test(line)) {
       flushOl();
       ul.push(line.replace(/^[-•*]\s+/, ''));
       continue;
     }
 
-    // Explicit numbered list
     if (/^\d+[.)]\s+/.test(line)) {
       flushUl();
       ol.push(line.replace(/^\d+[.)]\s+/, ''));
@@ -144,7 +181,6 @@ function enrichContent(raw: string): string {
 
     flushLists();
 
-    // Callouts based on emoji prefix
     if (CALLOUT_EMOJI_RE.test(line)) {
       parts.push(`<blockquote data-callout="note"><p>${line}</p></blockquote>`);
       continue;
@@ -178,14 +214,25 @@ function enrichContent(raw: string): string {
 export default function BlogContent({ html }: Props) {
   const [progress, setProgress] = useState(0);
 
-  const enriched = useMemo(() => enrichContent(html), [html]);
+  const initial = useMemo(() => enrichContent(html), [html]);
+  const [finalHtml, setFinalHtml] = useState(initial);
+
+  // After mount, run the content through the browser's HTML parser to heal
+  // any residual malformed markup from pasted custom HTML. The initial render
+  // matches SSR output so no hydration mismatch; this is a post-hydration
+  // refinement pass.
+  useEffect(() => {
+    setFinalHtml(browserNormalizeHtml(initial));
+  }, [initial]);
 
   useEffect(() => {
     const onScroll = () => {
       const doc = document.documentElement;
       const total = doc.scrollHeight - window.innerHeight;
       const pct =
-        total > 0 ? Math.min(100, Math.max(0, (window.scrollY / total) * 100)) : 0;
+        total > 0
+          ? Math.min(100, Math.max(0, (window.scrollY / total) * 100))
+          : 0;
       setProgress(pct);
     };
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -208,7 +255,7 @@ export default function BlogContent({ html }: Props) {
 
       <div
         className="blog-rich max-w-none"
-        dangerouslySetInnerHTML={{ __html: enriched }}
+        dangerouslySetInnerHTML={{ __html: finalHtml }}
       />
     </>
   );
