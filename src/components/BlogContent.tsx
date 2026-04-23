@@ -34,6 +34,21 @@ function stripInlineTags(s: string): string {
   return s.replace(/<[^>]+>/g, '').trim();
 }
 
+// Strip document-level wrappers that can leak as text or break rendering
+// when authors paste a full HTML document into the custom HTML textarea.
+function stripDocumentWrappers(s: string): string {
+  return s
+    .replace(/<!DOCTYPE[^>]*>/gi, '')
+    .replace(/<\?xml[^>]*\?>/gi, '')
+    .replace(/<\/?(html|body)[^>]*>/gi, '')
+    .replace(/<head\b[\s\S]*?<\/head>/gi, '')
+    .replace(/<title\b[\s\S]*?<\/title>/gi, '')
+    .replace(/<meta\b[^>]*>/gi, '')
+    .replace(/<link\b[^>]*>/gi, '')
+    .replace(/<script\b[\s\S]*?<\/script>/gi, '')
+    .trim();
+}
+
 function detectHeadingLevel(line: string): 0 | 2 | 3 {
   const plain = stripInlineTags(line);
   if (!plain || plain.length > 110) return 0;
@@ -61,15 +76,19 @@ function detectHeadingLevel(line: string): 0 | 2 | 3 {
 }
 
 function enrichContent(raw: string): string {
-  const trimmed = (raw || '').trim();
-  if (!trimmed) return '';
+  const cleaned = stripDocumentWrappers((raw || '').trim());
+  if (!cleaned) return '';
 
-  // Already well-structured HTML? Leave it alone.
-  const pCount = (trimmed.match(/<p[\s>]/gi) || []).length;
-  const headingCount = (trimmed.match(/<h[1-6][\s>]/gi) || []).length;
-  if (pCount >= 3 || (pCount >= 1 && headingCount >= 1)) {
-    return trimmed;
-  }
+  // If the content contains ANY block-level HTML tag, treat as author-written
+  // HTML and pass through untouched. Enrichment only exists to rescue pure
+  // plain-text content that would otherwise render as a wall of text.
+  const hasBlockHtml =
+    /<(p|h[1-6]|div|section|article|main|header|footer|ul|ol|li|blockquote|pre|table|hr|figure|figcaption|img|iframe|video|picture)[\s>/]/i.test(
+      cleaned,
+    );
+  if (hasBlockHtml) return cleaned;
+
+  const trimmed = cleaned;
 
   // Normalize block-level tags into newlines, preserve inline tags
   const normalized = trimmed
@@ -178,17 +197,12 @@ export default function BlogContent({ html }: Props) {
     <>
       {/* Reading progress bar */}
       <div
-        className="fixed top-0 left-0 right-0 h-[3px] z-50 bg-transparent pointer-events-none"
+        className="fixed top-0 left-0 right-0 h-[2px] z-50 bg-transparent pointer-events-none"
         aria-hidden="true"
       >
         <div
-          className="h-full transition-[width] duration-150 ease-out"
-          style={{
-            width: `${progress}%`,
-            background:
-              'linear-gradient(90deg, #8b5cf6 0%, #ec4899 50%, #8b5cf6 100%)',
-            boxShadow: '0 0 10px rgba(168, 85, 247, 0.7)',
-          }}
+          className="h-full bg-secondary-500 dark:bg-secondary-400 transition-[width] duration-150 ease-out"
+          style={{ width: `${progress}%` }}
         />
       </div>
 

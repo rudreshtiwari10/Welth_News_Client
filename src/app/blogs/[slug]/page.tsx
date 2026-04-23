@@ -220,12 +220,9 @@ export default async function BlogDetailPage({ params }: Props) {
         )}
 
         {blog.summary && (
-          <div className="relative mb-10">
-            <div className="absolute -left-1 top-0 bottom-0 w-1 rounded-full bg-gradient-to-b from-secondary-500 to-pink-500" />
-            <p className="pl-6 text-lg md:text-xl text-gray-600 dark:text-gray-300 italic leading-relaxed">
-              {blog.summary}
-            </p>
-          </div>
+          <p className="mb-10 pl-5 border-l-[3px] border-secondary-500 dark:border-secondary-400 text-lg md:text-xl text-gray-600 dark:text-gray-300 leading-relaxed">
+            {blog.summary}
+          </p>
         )}
 
         <BlogContent html={blog.content} />
