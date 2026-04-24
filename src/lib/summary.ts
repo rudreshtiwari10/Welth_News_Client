@@ -40,3 +40,17 @@ export function summaryToPlainText(raw: string | null | undefined, max = 220): s
   }
   return s;
 }
+
+// Display helper: prefer the stored summary, but fall back to a summary
+// derived from the blog body when the stored one is empty or cleans to
+// nothing (e.g. legacy records where `summary` was an unterminated tag that
+// gets fully stripped). Keeps the detail-page pull-quote, blog cards, and
+// meta descriptions populated for SEO even on broken legacy data.
+export function resolveBlogSummary(
+  summary: string | null | undefined,
+  content: string | null | undefined,
+  max = 220,
+): string {
+  return summaryToPlainText(summary, max) || summaryToPlainText(content, max);
+}
+

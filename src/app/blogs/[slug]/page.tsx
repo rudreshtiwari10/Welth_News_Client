@@ -6,7 +6,7 @@ import BlogDetailAdmin from '@/components/BlogDetailAdmin';
 import BlogCard from '@/components/BlogCard';
 import BlogContent from '@/components/BlogContent';
 import FaqSection from '@/components/FaqSection';
-import { summaryToPlainText } from '@/lib/summary';
+import { resolveBlogSummary } from '@/lib/summary';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const title = blog.meta_title || `${blog.title} | WelthWest Blog`;
     const description =
       blog.meta_description ||
-      summaryToPlainText(blog.summary, 200) ||
+      resolveBlogSummary(blog.summary, blog.content, 200) ||
       blog.title;
     const image = blog.image_url || blog.imageUrl;
     return {
@@ -69,7 +69,7 @@ export default async function BlogDetailPage({ params }: Props) {
   const date = blog.published_at || blog.publishedAt || blog.created_at || blog.createdAt;
   const views = blog.view_count ?? blog.viewCount ?? 0;
   const readTime = blog.read_time || Math.ceil((blog.content?.length || 0) / 1000);
-  const cleanSummary = summaryToPlainText(blog.summary, 320);
+  const cleanSummary = resolveBlogSummary(blog.summary, blog.content, 320);
 
   // Fetch suggested blogs (same category, exclude current)
   let suggestedBlogs: typeof blog[] = [];
