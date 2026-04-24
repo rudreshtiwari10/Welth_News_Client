@@ -44,11 +44,18 @@ export default function AdminBlogBar() {
   // When editingBlog changes, populate the form
   useEffect(() => {
     if (editingBlog) {
+      // If the stored summary is raw HTML (legacy/broken posts), show a
+      // cleaned plain-text version in the textarea so the admin can edit
+      // readable prose instead of a wall of markup.
+      const storedSummary = editingBlog.summary || '';
+      const displaySummary = storedSummary.includes('<')
+        ? summaryToPlainText(storedSummary, 220)
+        : storedSummary;
       setForm({
         title: editingBlog.title || '',
         slug: editingBlog.slug || '',
         content: editingBlog.content || '',
-        summary: editingBlog.summary || '',
+        summary: displaySummary,
         category: editingBlog.category || 'general',
         tags: editingBlog.tags?.join(', ') || '',
         image_url: editingBlog.image_url || editingBlog.imageUrl || '',
@@ -100,18 +107,21 @@ export default function AdminBlogBar() {
         status: form.status,
       };
 
+      // Always fall back to a derived summary if the field is empty — an
+      // empty summary hurts SEO (meta description goes blank) and leaves the
+      // blog card and detail pull-quote bare. Derivation strips tags from
+      // the content and truncates to ~220 chars of plain text.
+      const derivedSummary = summaryToPlainText(form.content, 220);
+
       if (mode === 'default') {
-        body.summary = form.summary;
+        body.summary = form.summary.trim() || derivedSummary;
         body.category = form.category;
         body.tags = form.tags.split(',').map((t) => t.trim()).filter(Boolean);
         body.image_url = form.image_url;
         body.meta_title = form.meta_title;
         body.meta_description = form.meta_description;
       } else {
-        // Derive a clean plain-text summary from the pasted HTML so the server
-        // doesn't auto-generate one from raw markup (which leaks tags into
-        // cards, metadata, and the detail-page pull-quote).
-        body.summary = summaryToPlainText(form.content, 220);
+        body.summary = derivedSummary;
         if (form.tags.trim()) {
           body.tags = form.tags.split(',').map((t) => t.trim()).filter(Boolean);
         }

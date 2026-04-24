@@ -1,20 +1,16 @@
-// Clean a blog summary for display. Custom-HTML blogs store raw HTML in
-// `summary` (the server auto-derives it from content when the admin form
-// doesn't send one), so any render site that treats it as text ends up
-// showing `<div style="...">...` literally. This strips tags, decodes
-// common entities, and collapses whitespace so the summary reads as prose.
+// Clean a blog summary for display. Custom-HTML blogs sometimes land in the
+// DB with raw markup in `summary` (legacy posts, or truncation before the
+// client sanitized), so naive rendering shows `<div style="...">...` verbatim.
+// This strips tags, decodes entities, and also strips an unterminated trailing
+// tag (e.g. `<h1 style="font-size:36px; margin-` with no closing `>`), which
+// is the common shape that leaks through when the stored summary was cut
+// mid-tag.
 export function summaryToPlainText(raw: string | null | undefined, max = 220): string {
   if (!raw) return '';
   let s = String(raw);
 
-  s = s
-    .replace(/<style\b[\s\S]*?<\/style>/gi, '')
-    .replace(/<script\b[\s\S]*?<\/script>/gi, '')
-    .replace(/<!DOCTYPE[^>]*>/gi, '')
-    .replace(/<\?xml[^>]*\?>/gi, '')
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<[^>]+>/g, ' ');
-
+  // Decode common entities first so entity-encoded tags (`&lt;h1&gt;`) also
+  // get stripped by the tag pass below.
   s = s
     .replace(/&nbsp;/gi, ' ')
     .replace(/&amp;/gi, '&')
@@ -26,6 +22,16 @@ export function summaryToPlainText(raw: string | null | undefined, max = 220): s
       const code = parseInt(n, 10);
       return Number.isFinite(code) ? String.fromCharCode(code) : '';
     });
+
+  s = s
+    .replace(/<style\b[\s\S]*?<\/style>/gi, '')
+    .replace(/<script\b[\s\S]*?<\/script>/gi, '')
+    .replace(/<!DOCTYPE[^>]*>/gi, '')
+    .replace(/<\?xml[^>]*\?>/gi, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<[^>]+>/g, ' ')
+    // Drop an unterminated trailing tag: `<h1 style="..."` with no closing `>`.
+    .replace(/<[^>]*$/, ' ');
 
   s = s.replace(/\s+/g, ' ').trim();
 
