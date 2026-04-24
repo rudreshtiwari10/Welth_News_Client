@@ -6,6 +6,7 @@ import BlogDetailAdmin from '@/components/BlogDetailAdmin';
 import BlogCard from '@/components/BlogCard';
 import BlogContent from '@/components/BlogContent';
 import FaqSection from '@/components/FaqSection';
+import { summaryToPlainText } from '@/lib/summary';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -16,7 +17,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   try {
     const { blog } = await fetchBlogBySlug(slug);
     const title = blog.meta_title || `${blog.title} | WelthWest Blog`;
-    const description = blog.meta_description || blog.summary || blog.title;
+    const description =
+      blog.meta_description ||
+      summaryToPlainText(blog.summary, 200) ||
+      blog.title;
     const image = blog.image_url || blog.imageUrl;
     return {
       title,
@@ -65,6 +69,7 @@ export default async function BlogDetailPage({ params }: Props) {
   const date = blog.published_at || blog.publishedAt || blog.created_at || blog.createdAt;
   const views = blog.view_count ?? blog.viewCount ?? 0;
   const readTime = blog.read_time || Math.ceil((blog.content?.length || 0) / 1000);
+  const cleanSummary = summaryToPlainText(blog.summary, 320);
 
   // Fetch suggested blogs (same category, exclude current)
   let suggestedBlogs: typeof blog[] = [];
@@ -94,7 +99,7 @@ export default async function BlogDetailPage({ params }: Props) {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
     headline: blog.title,
-    description: blog.summary || blog.title,
+    description: cleanSummary || blog.title,
     author: { '@type': 'Person', name: blog.author },
     publisher: {
       '@type': 'Organization',
@@ -219,9 +224,9 @@ export default async function BlogDetailPage({ params }: Props) {
           </div>
         )}
 
-        {blog.summary && (
+        {cleanSummary && (
           <p className="mb-10 pl-5 border-l-[3px] border-secondary-500 dark:border-secondary-400 text-lg md:text-xl text-gray-600 dark:text-gray-300 leading-relaxed">
-            {blog.summary}
+            {cleanSummary}
           </p>
         )}
 

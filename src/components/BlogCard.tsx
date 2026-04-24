@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { Blog } from '@/lib/types';
+import { summaryToPlainText } from '@/lib/summary';
 import { useAdmin } from './AdminContext';
 
 export default function BlogCard({ blog }: { blog: Blog }) {
@@ -10,6 +11,7 @@ export default function BlogCard({ blog }: { blog: Blog }) {
   const date = blog.published_at || blog.publishedAt || blog.created_at || blog.createdAt;
   const views = blog.view_count ?? blog.viewCount ?? 0;
   const readTime = blog.read_time || Math.ceil((blog.content?.length || 0) / 1000);
+  const summary = summaryToPlainText(blog.summary, 160);
 
   return (
     <div className="relative bg-white dark:bg-dark-50 rounded-xl border border-gray-200 dark:border-gray-800 hover:border-primary-500/50 transition-all hover:shadow-lg group overflow-hidden">
@@ -36,9 +38,9 @@ export default function BlogCard({ blog }: { blog: Blog }) {
           <h3 className="text-base font-semibold text-gray-900 dark:text-white leading-snug line-clamp-2 group-hover:text-primary-400 transition-colors">
             {blog.title}
           </h3>
-          {blog.summary && (
+          {summary && (
             <p className="mt-2 text-sm text-gray-500 dark:text-gray-400 line-clamp-2">
-              {blog.summary}
+              {summary}
             </p>
           )}
           <div className="mt-4 flex items-center justify-between text-xs text-gray-400">

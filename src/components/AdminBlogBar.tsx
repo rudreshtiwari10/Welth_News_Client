@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAdmin } from './AdminContext';
+import { summaryToPlainText } from '@/lib/summary';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://server.welthwest.com/api';
 
@@ -107,6 +108,10 @@ export default function AdminBlogBar() {
         body.meta_title = form.meta_title;
         body.meta_description = form.meta_description;
       } else {
+        // Derive a clean plain-text summary from the pasted HTML so the server
+        // doesn't auto-generate one from raw markup (which leaks tags into
+        // cards, metadata, and the detail-page pull-quote).
+        body.summary = summaryToPlainText(form.content, 220);
         if (form.tags.trim()) {
           body.tags = form.tags.split(',').map((t) => t.trim()).filter(Boolean);
         }
