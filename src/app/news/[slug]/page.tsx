@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import ArticleCard from '@/components/ArticleCard';
 import ArticleDetailAdmin from '@/components/ArticleDetailAdmin';
 import FaqSection from '@/components/FaqSection';
+import ProductCTA from '@/components/ProductCTA';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -233,6 +234,8 @@ export default async function ArticleDetailPage({ params }: Props) {
           </div>
         )}
 
+        <ProductCTA stocks={article.affected_stocks} variant="compact" />
+
         {/* Article Content */}
         <div
           className="prose prose-lg dark:prose-invert max-w-none
@@ -244,6 +247,8 @@ export default async function ArticleDetailPage({ params }: Props) {
             prose-img:rounded-xl"
           dangerouslySetInnerHTML={{ __html: article.content }}
         />
+
+        <ProductCTA stocks={article.affected_stocks} variant="full" />
 
         {/* Tags */}
         {article.tags && article.tags.length > 0 && (
