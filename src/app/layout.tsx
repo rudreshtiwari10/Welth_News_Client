@@ -5,11 +5,12 @@ import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import ThemeProvider from '@/providers/ThemeProvider';
 import AdminProvider from '@/components/AdminContext';
+import { SITE_URL } from '@/lib/site';
 
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://welthwest.com'),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: 'WelthWest - Financial News & Insights | Indian Stock Market',
     template: '%s | WelthWest',
@@ -34,7 +35,7 @@ export const metadata: Metadata = {
     description: 'Latest Indian stock market news and expert financial blogs.',
   },
   alternates: {
-    canonical: 'https://welthwest.com',
+    canonical: SITE_URL,
   },
   verification: {
     // Add your Google Search Console verification code here
@@ -46,8 +47,8 @@ const organizationLd = {
   '@context': 'https://schema.org',
   '@type': 'Organization',
   name: 'WelthWest',
-  url: 'https://welthwest.com',
-  logo: 'https://welthwest.com/logo.png',
+  url: SITE_URL,
+  logo: `${SITE_URL}/logo.png`,
   description: 'AI-powered market intelligence platform for Indian equity traders. Features WelthAI Assistant, Welth Market Regime (AI Screener), Backtesting Engine, market news & analysis, and expert financial blogs.',
   foundingDate: '2024',
   sameAs: [
@@ -62,7 +63,7 @@ const websiteLd = {
   '@context': 'https://schema.org',
   '@type': 'WebSite',
   name: 'WelthWest',
-  url: 'https://welthwest.com',
+  url: SITE_URL,
   description: 'AI-powered financial news intelligence and market analysis for Indian investors',
   publisher: {
     '@type': 'Organization',

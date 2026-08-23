@@ -7,6 +7,7 @@ import BlogCard from '@/components/BlogCard';
 import BlogContent from '@/components/BlogContent';
 import FaqSection from '@/components/FaqSection';
 import { resolveBlogSummary } from '@/lib/summary';
+import { SITE_URL } from '@/lib/site';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -27,7 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       description,
       keywords: blog.tags,
       alternates: {
-        canonical: `https://welthwest.com/blogs/${slug}`,
+        canonical: `${SITE_URL}/blogs/${slug}`,
       },
       openGraph: {
         title: blog.title,
@@ -37,7 +38,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         authors: [blog.author],
         section: blog.category,
         tags: blog.tags,
-        url: `https://welthwest.com/blogs/${slug}`,
+        url: `${SITE_URL}/blogs/${slug}`,
         images: image ? [{ url: image, width: 1200, height: 630 }] : [],
       },
       twitter: {
@@ -104,15 +105,15 @@ export default async function BlogDetailPage({ params }: Props) {
     publisher: {
       '@type': 'Organization',
       name: 'WelthWest',
-      url: 'https://welthwest.com',
-      logo: { '@type': 'ImageObject', url: 'https://welthwest.com/logo.png' },
+      url: SITE_URL,
+      logo: { '@type': 'ImageObject', url: `${SITE_URL}/logo.png` },
     },
     datePublished: date || undefined,
     dateModified: blog.updated_at || date || undefined,
     image: image || undefined,
     mainEntityOfPage: {
       '@type': 'WebPage',
-      '@id': `https://welthwest.com/blogs/${slug}`,
+      '@id': `${SITE_URL}/blogs/${slug}`,
     },
     keywords: blog.tags?.join(', '),
     articleSection: blog.category,
@@ -124,8 +125,8 @@ export default async function BlogDetailPage({ params }: Props) {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://welthwest.com' },
-      { '@type': 'ListItem', position: 2, name: 'Blogs', item: 'https://welthwest.com/blogs' },
+      { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
+      { '@type': 'ListItem', position: 2, name: 'Blogs', item: `${SITE_URL}/blogs` },
       { '@type': 'ListItem', position: 3, name: blog.title },
     ],
   };

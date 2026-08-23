@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { fetchMarketArticles } from '@/lib/api';
+import { SITE_URL } from '@/lib/site';
 import ArticleCard from '@/components/ArticleCard';
 import TabNav from '@/components/TabNav';
 import Link from 'next/link';
@@ -47,11 +48,11 @@ export default async function NewsAnalysisPage({ searchParams }: Props) {
     '@type': 'CollectionPage',
     name: 'WelthWest News & Analysis',
     description: 'AI-powered financial market intelligence and analysis',
-    url: 'https://welthwest.com/news',
+    url: `${SITE_URL}/news`,
     publisher: {
       '@type': 'Organization',
       name: 'WelthWest',
-      url: 'https://welthwest.com',
+      url: SITE_URL,
     },
   };
 

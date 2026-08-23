@@ -1,4 +1,6 @@
-const MAIN_APP = process.env.NEXT_PUBLIC_MAIN_APP_URL || 'https://welthwest.com';
+import { SITE_URL } from '@/lib/site';
+
+const MAIN_APP = process.env.NEXT_PUBLIC_MAIN_APP_URL || SITE_URL;
 
 export default function Footer() {
   return (

@@ -1,9 +1,12 @@
 import type { MetadataRoute } from 'next';
 import { fetchBlogs } from '@/lib/api';
+import { SITE_URL as BASE_URL } from '@/lib/site';
 
-export const dynamic = 'force-dynamic';
+// Regenerate at most once per hour and serve the cached copy in between —
+// `force-dynamic` made every hit (including every Googlebot fetch) pay the
+// full ~4,400-article pagination cost live, taking 2+ minutes per request.
+export const revalidate = 3600;
 
-const BASE_URL = 'https://welthwest.com';
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://server.welthwest.com/api';
 
 function safeDate(dateStr?: string | null): Date {
@@ -35,9 +38,9 @@ async function fetchAllArticlesForSitemap(): Promise<
   const totalPages = firstData.totalPages || 1;
   if (totalPages <= 1) return allArticles;
 
-  // Fetch remaining pages in parallel (batches of 5 to avoid overwhelming the server)
+  // Fetch remaining pages in parallel (batched to avoid overwhelming the server)
   const remainingPages = Array.from({ length: totalPages - 1 }, (_, i) => i + 2);
-  const BATCH_SIZE = 5;
+  const BATCH_SIZE = 15;
 
   for (let i = 0; i < remainingPages.length; i += BATCH_SIZE) {
     const batch = remainingPages.slice(i, i + BATCH_SIZE);
