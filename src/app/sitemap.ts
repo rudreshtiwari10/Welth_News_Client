@@ -5,16 +5,23 @@ import { SITE_URL as BASE_URL } from '@/lib/site';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://server.welthwest.com/api';
 
-// `export const revalidate` doesn't reliably cache this route: the internal
-// fetches below use `cache: 'no-store'` (needed for a fresh article list),
-// which forces the whole route dynamic on Vercel regardless of the
-// route-level revalidate setting — verified live (every hit still took
-// 100s+, back to back). A hand-rolled module-level cache has the same
-// problem one level up: Vercel serverless instances spin down between
-// requests, so in-memory state doesn't reliably survive from one crawler
-// hit to the next. `unstable_cache` is backed by Vercel's persistent Data
-// Cache, not tied to a single warm instance, so it actually holds across
-// invocations.
+// Force this ROUTE to always execute per-request rather than being
+// prerendered once at `next build` time. Without this, Next.js statically
+// baked the sitemap at build time — and when the build-time fetch to the
+// articles API failed/timed out, the pre-existing try/catch silently
+// swallowed it, permanently caching a sitemap with only the 20 static
+// pages and ZERO of the ~4,400 news/blog URLs (confirmed live in
+// production). `unstable_cache` below still caches the expensive
+// computation itself across real invocations — this only stops Next from
+// snapshotting a single (possibly-failed) build-time run forever.
+export const dynamic = 'force-dynamic';
+
+// `export const revalidate` doesn't reliably cache this route on its own:
+// the internal fetches below use `cache: 'no-store'` (needed for a fresh
+// article list), which forces the route dynamic regardless of route-level
+// revalidate. `unstable_cache` is backed by Vercel's persistent Data
+// Cache, not tied to a single warm instance, so it holds across
+// invocations even though the route itself runs on every request.
 type SitemapEntry = { url: string; lastModified: string; changeFrequency: NonNullable<MetadataRoute.Sitemap[number]['changeFrequency']>; priority: number };
 
 const getCachedSitemapEntries = unstable_cache(
