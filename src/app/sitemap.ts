@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { unstable_cache } from 'next/cache';
 import { fetchBlogs } from '@/lib/api';
 import { SITE_URL as BASE_URL } from '@/lib/site';
 
@@ -8,16 +9,24 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://server.welthwest.com
 // fetches below use `cache: 'no-store'` (needed for a fresh article list),
 // which forces the whole route dynamic on Vercel regardless of the
 // route-level revalidate setting — verified live (every hit still took
-// 100s+, back to back). Memoize explicitly instead: one warm serverless
-// instance regenerates at most once per hour and every other request during
-// that window returns the cached result immediately.
-const CACHE_TTL_MS = 60 * 60 * 1000;
-let cache: { data: MetadataRoute.Sitemap; generatedAt: number } | null = null;
+// 100s+, back to back). A hand-rolled module-level cache has the same
+// problem one level up: Vercel serverless instances spin down between
+// requests, so in-memory state doesn't reliably survive from one crawler
+// hit to the next. `unstable_cache` is backed by Vercel's persistent Data
+// Cache, not tied to a single warm instance, so it actually holds across
+// invocations.
+type SitemapEntry = { url: string; lastModified: string; changeFrequency: NonNullable<MetadataRoute.Sitemap[number]['changeFrequency']>; priority: number };
 
-function safeDate(dateStr?: string | null): Date {
-  if (!dateStr) return new Date();
+const getCachedSitemapEntries = unstable_cache(
+  async (): Promise<SitemapEntry[]> => generateSitemapEntries(),
+  ['sitemap-xml-v1'],
+  { revalidate: 3600 },
+);
+
+function safeDate(dateStr?: string | null): string {
+  if (!dateStr) return new Date().toISOString();
   const d = new Date(dateStr);
-  return isNaN(d.getTime()) ? new Date() : d;
+  return (isNaN(d.getTime()) ? new Date() : d).toISOString();
 }
 
 /**
@@ -71,20 +80,14 @@ async function fetchAllArticlesForSitemap(): Promise<
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  if (cache && Date.now() - cache.generatedAt < CACHE_TTL_MS) {
-    return cache.data;
-  }
-
-  const data = await generateSitemap();
-  cache = { data, generatedAt: Date.now() };
-  return data;
+  return getCachedSitemapEntries();
 }
 
-async function generateSitemap(): Promise<MetadataRoute.Sitemap> {
-  const now = new Date();
+async function generateSitemapEntries(): Promise<SitemapEntry[]> {
+  const now = new Date().toISOString();
 
   // ── Static pages ──────────────────────────────────────────────────────────
-  const staticPages: MetadataRoute.Sitemap = [
+  const staticPages: SitemapEntry[] = [
     { url: BASE_URL, lastModified: now, changeFrequency: 'daily', priority: 1.0 },
 
     // Core product pages
@@ -120,7 +123,7 @@ async function generateSitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   // ── Dynamic blog pages ────────────────────────────────────────────────────
-  let blogPages: MetadataRoute.Sitemap = [];
+  let blogPages: SitemapEntry[] = [];
   try {
     const data = await fetchBlogs(1, 1000);
     blogPages = (data.blogs || []).map((blog) => ({
@@ -134,7 +137,7 @@ async function generateSitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   // ── Dynamic market article/news pages ─────────────────────────────────────
-  let articlePages: MetadataRoute.Sitemap = [];
+  let articlePages: SitemapEntry[] = [];
   try {
     const articles = await fetchAllArticlesForSitemap();
     articlePages = articles
