@@ -2,12 +2,17 @@ import type { MetadataRoute } from 'next';
 import { fetchBlogs } from '@/lib/api';
 import { SITE_URL as BASE_URL } from '@/lib/site';
 
-// Regenerate at most once per hour and serve the cached copy in between —
-// `force-dynamic` made every hit (including every Googlebot fetch) pay the
-// full ~4,400-article pagination cost live, taking 2+ minutes per request.
-export const revalidate = 3600;
-
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://server.welthwest.com/api';
+
+// `export const revalidate` doesn't reliably cache this route: the internal
+// fetches below use `cache: 'no-store'` (needed for a fresh article list),
+// which forces the whole route dynamic on Vercel regardless of the
+// route-level revalidate setting — verified live (every hit still took
+// 100s+, back to back). Memoize explicitly instead: one warm serverless
+// instance regenerates at most once per hour and every other request during
+// that window returns the cached result immediately.
+const CACHE_TTL_MS = 60 * 60 * 1000;
+let cache: { data: MetadataRoute.Sitemap; generatedAt: number } | null = null;
 
 function safeDate(dateStr?: string | null): Date {
   if (!dateStr) return new Date();
@@ -66,6 +71,16 @@ async function fetchAllArticlesForSitemap(): Promise<
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  if (cache && Date.now() - cache.generatedAt < CACHE_TTL_MS) {
+    return cache.data;
+  }
+
+  const data = await generateSitemap();
+  cache = { data, generatedAt: Date.now() };
+  return data;
+}
+
+async function generateSitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
   // ── Static pages ──────────────────────────────────────────────────────────
