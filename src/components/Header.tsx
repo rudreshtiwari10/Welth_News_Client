@@ -30,7 +30,7 @@ export default function Header() {
     { href: '/blogs', label: 'Blogs', local: true },
     { href: `${MAIN_APP}/welth-ai-assistant`, label: 'AI Assistant' },
     { href: `${MAIN_APP}/ai-screener`, label: 'AI Screener' },
-    { href: `${MAIN_APP}/backtest-beta`, label: 'Backtesting' },
+    { href: `${MAIN_APP}/backtest`, label: 'Backtesting' },
   ];
 
   return (
