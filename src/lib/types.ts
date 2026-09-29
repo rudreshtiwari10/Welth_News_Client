@@ -86,6 +86,10 @@ export interface MarketArticle {
   meta_title: string;
   meta_description: string;
   image_url?: string;
+  /** Set only on near-duplicates of another article — points canonical
+   * SEO signal at that article's slug instead of this one. See
+   * backfill_dedup_canonicals.py in Welthwest_server_updated. */
+  canonical_slug?: string;
   status: 'draft' | 'published';
   created_at: string;
   published_at: string;

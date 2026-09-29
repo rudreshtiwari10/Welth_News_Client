@@ -18,12 +18,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const { article } = await fetchMarketArticleBySlug(slug);
     const title = article.meta_title || `${article.title} | WelthWest Research`;
     const description = article.meta_description || article.summary || article.title;
+    // A near-duplicate of another article (same underlying story, covered
+    // separately before de-dup existed) points its canonical at that
+    // article instead of itself — consolidates the ranking signal onto
+    // one URL without redirecting/removing this one. Set by the
+    // backfill_dedup_canonicals.py script, not the live pipeline.
+    const canonicalSlug = article.canonical_slug || slug;
     return {
       title,
       description,
       keywords: article.tags,
       alternates: {
-        canonical: `${SITE_URL}/news/${slug}`,
+        canonical: `${SITE_URL}/news/${canonicalSlug}`,
       },
       openGraph: {
         title: article.title,
