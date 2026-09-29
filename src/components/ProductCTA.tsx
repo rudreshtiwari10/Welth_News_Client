@@ -7,9 +7,22 @@ interface ProductCTAProps {
   variant?: 'compact' | 'full';
 }
 
+// Some already-published articles have a literal placeholder ("None",
+// "N/A") stored in affected_stocks instead of an empty array — the AI
+// analysis step sometimes returned that instead of [] for macro stories
+// with no specific ticker. Filtered here too (not just at the source) so
+// those existing articles don't keep producing /ai-screener?q=None links.
+const PLACEHOLDER_VALUES = new Set(['none', 'n/a', 'na', 'not applicable', 'null', '']);
+
+function cleanStocks(stocks?: string[]): string[] {
+  if (!stocks) return [];
+  return stocks.filter((s) => !PLACEHOLDER_VALUES.has(s.trim().toLowerCase()));
+}
+
 function screenerUrl(stocks?: string[]) {
-  if (stocks && stocks.length > 0) {
-    return `${MAIN_APP}/ai-screener?q=${encodeURIComponent(stocks.slice(0, 5).join(','))}`;
+  const clean = cleanStocks(stocks);
+  if (clean.length > 0) {
+    return `${MAIN_APP}/ai-screener?q=${encodeURIComponent(clean.slice(0, 5).join(','))}`;
   }
   return `${MAIN_APP}/ai-screener`;
 }
@@ -23,7 +36,8 @@ const assistantUrl = `${MAIN_APP}/welth-ai-assistant`;
  * scan of the tickers mentioned in the article.
  */
 export default function ProductCTA({ stocks, variant = 'full' }: ProductCTAProps) {
-  const primaryStock = stocks && stocks.length > 0 ? stocks[0] : null;
+  const cleanedStocks = cleanStocks(stocks);
+  const primaryStock = cleanedStocks.length > 0 ? cleanedStocks[0] : null;
 
   if (variant === 'compact') {
     return (
