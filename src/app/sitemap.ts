@@ -51,7 +51,9 @@ async function fetchAllArticlesForSitemap(): Promise<
     `${API_URL}/markets/articles?page=1&limit=${PAGE_SIZE}`,
     { signal: AbortSignal.timeout(30000), cache: 'no-store' },
   );
-  if (!firstRes.ok) return [];
+  if (!firstRes.ok) {
+    throw new Error(`Articles API returned ${firstRes.status} — backend likely unreachable`);
+  }
   const firstData = await firstRes.json();
   const articles = firstData.articles || [];
   allArticles.push(...articles);
@@ -130,34 +132,36 @@ async function generateSitemapEntries(): Promise<SitemapEntry[]> {
   ];
 
   // ── Dynamic blog pages ────────────────────────────────────────────────────
-  let blogPages: SitemapEntry[] = [];
-  try {
-    const data = await fetchBlogs(1, 1000);
-    blogPages = (data.blogs || []).map((blog) => ({
-      url: `${BASE_URL}/blogs/${blog.slug || blog._id}`,
-      lastModified: safeDate(blog.updated_at || blog.published_at || blog.publishedAt || blog.created_at),
-      changeFrequency: 'weekly' as const,
-      priority: 0.8,
-    }));
-  } catch {
-    // Sitemap still works with static pages if API is down
-  }
+  // No try/catch here deliberately — see module comment. A backend outage
+  // must fail this whole route (Google retries later, keeps serving its own
+  // last-known-good copy of the sitemap) rather than succeed with a
+  // sitemap missing everything, which is what actually caused the Aug 23
+  // incident this file is named after fixing.
+  const data = await fetchBlogs(1, 1000);
+  const blogPages: SitemapEntry[] = (data.blogs || []).map((blog) => ({
+    url: `${BASE_URL}/blogs/${blog.slug || blog._id}`,
+    lastModified: safeDate(blog.updated_at || blog.published_at || blog.publishedAt || blog.created_at),
+    changeFrequency: 'weekly' as const,
+    priority: 0.8,
+  }));
 
   // ── Dynamic market article/news pages ─────────────────────────────────────
-  let articlePages: SitemapEntry[] = [];
-  try {
-    const articles = await fetchAllArticlesForSitemap();
-    articlePages = articles
-      .filter((a) => a.slug)
-      .map((article) => ({
-        url: `${BASE_URL}/news/${article.slug}`,
-        lastModified: safeDate(article.updated_at || article.published_at),
-        changeFrequency: 'daily' as const,
-        priority: 0.8,
-      }));
-  } catch {
-    // Sitemap still works without articles if API is down
+  const articles = await fetchAllArticlesForSitemap();
+  if (articles.length === 0) {
+    // We have thousands of published articles — zero back means the
+    // backend is unreachable or broken, not that there's genuinely no
+    // content. Throw rather than silently publish a sitemap missing all
+    // of it (see comment above and at the top of this file).
+    throw new Error('fetchAllArticlesForSitemap returned 0 articles — refusing to generate an incomplete sitemap');
   }
+  const articlePages: SitemapEntry[] = articles
+    .filter((a) => a.slug)
+    .map((article) => ({
+      url: `${BASE_URL}/news/${article.slug}`,
+      lastModified: safeDate(article.updated_at || article.published_at),
+      changeFrequency: 'daily' as const,
+      priority: 0.8,
+    }));
 
   return [...staticPages, ...blogPages, ...articlePages];
 }
