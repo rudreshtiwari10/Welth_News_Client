@@ -26,7 +26,11 @@ type SitemapEntry = { url: string; lastModified: string; changeFrequency: NonNul
 
 const getCachedSitemapEntries = unstable_cache(
   async (): Promise<SitemapEntry[]> => generateSitemapEntries(),
-  ['sitemap-xml-v1'],
+  // v2: bumped to force-invalidate a cache entry poisoned by the
+  // pre-fix swallow-to-empty-array bug during the Oct 10 2026 EC2
+  // outage (recorded a 20-static-page result while the old code was
+  // still live; the 1hr TTL alone wouldn't have cleared it fast enough).
+  ['sitemap-xml-v2'],
   { revalidate: 3600 },
 );
 
