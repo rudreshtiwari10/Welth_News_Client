@@ -26,11 +26,13 @@ type SitemapEntry = { url: string; lastModified: string; changeFrequency: NonNul
 
 const getCachedSitemapEntries = unstable_cache(
   async (): Promise<SitemapEntry[]> => generateSitemapEntries(),
-  // v2: bumped to force-invalidate a cache entry poisoned by the
-  // pre-fix swallow-to-empty-array bug during the Oct 10 2026 EC2
-  // outage (recorded a 20-static-page result while the old code was
-  // still live; the 1hr TTL alone wouldn't have cleared it fast enough).
-  ['sitemap-xml-v2'],
+  // v3: bumped again to force-invalidate a cache entry recorded while
+  // the EC2 rebuild (Oct 2026, new AWS account) was briefly connected
+  // to the wrong MongoDB database -- only 2 articles existed from that
+  // connection's point of view, so the sitemap "succeeded" with 22
+  // total URLs instead of ~5,400. The 1hr TTL alone wouldn't clear it
+  // fast enough once the correct database was reconnected.
+  ['sitemap-xml-v3'],
   { revalidate: 3600 },
 );
 
