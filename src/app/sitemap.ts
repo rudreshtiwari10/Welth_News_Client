@@ -2,6 +2,8 @@ import type { MetadataRoute } from 'next';
 import { unstable_cache } from 'next/cache';
 import { fetchBlogs } from '@/lib/api';
 import { SITE_URL as BASE_URL } from '@/lib/site';
+import { isNewsIndexable, isCanonicalisedDuplicate } from '@/lib/newsIndexing';
+import type { MarketArticle } from '@/lib/types';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://server.welthwest.com/api';
 
@@ -22,7 +24,7 @@ export const dynamic = 'force-dynamic';
 // revalidate. `unstable_cache` is backed by Vercel's persistent Data
 // Cache, not tied to a single warm instance, so it holds across
 // invocations even though the route itself runs on every request.
-type SitemapEntry = { url: string; lastModified: string; changeFrequency: NonNullable<MetadataRoute.Sitemap[number]['changeFrequency']>; priority: number };
+type SitemapEntry = { url: string; lastModified?: string; changeFrequency: NonNullable<MetadataRoute.Sitemap[number]['changeFrequency']>; priority: number };
 
 const getCachedSitemapEntries = unstable_cache(
   async (): Promise<SitemapEntry[]> => generateSitemapEntries(),
@@ -32,25 +34,27 @@ const getCachedSitemapEntries = unstable_cache(
   // connection's point of view, so the sitemap "succeeded" with 22
   // total URLs instead of ~5,400. The 1hr TTL alone wouldn't clear it
   // fast enough once the correct database was reconnected.
-  ['sitemap-xml-v3'],
+  // v4: noindexed news articles are now excluded (see lib/newsIndexing.ts).
+  ['sitemap-xml-v4'],
   { revalidate: 3600 },
 );
 
-function safeDate(dateStr?: string | null): string {
-  if (!dateStr) return new Date().toISOString();
+// Omit lastmod rather than invent one — a fabricated "now" is worse than none.
+function safeDate(dateStr?: string | null): string | undefined {
+  if (!dateStr) return undefined;
   const d = new Date(dateStr);
-  return (isNaN(d.getTime()) ? new Date() : d).toISOString();
+  return isNaN(d.getTime()) ? undefined : d.toISOString();
 }
 
 /**
  * Fetch market articles with a generous timeout (30s) for sitemap generation.
  * The default fetchWithTimeout (8s) is too short for large result sets.
  */
-async function fetchAllArticlesForSitemap(): Promise<
-  { slug: string; updated_at?: string; published_at?: string }[]
-> {
+type SitemapArticle = Pick<MarketArticle, 'slug' | 'published_at' | 'impact_score' | 'canonical_slug'> & { updated_at?: string };
+
+async function fetchAllArticlesForSitemap(): Promise<SitemapArticle[]> {
   const PAGE_SIZE = 100;
-  const allArticles: { slug: string; updated_at?: string; published_at?: string }[] = [];
+  const allArticles: SitemapArticle[] = [];
 
   // First request to get total count
   const firstRes = await fetch(
@@ -99,42 +103,43 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 }
 
 async function generateSitemapEntries(): Promise<SitemapEntry[]> {
-  const now = new Date().toISOString();
-
   // ── Static pages ──────────────────────────────────────────────────────────
+  // No lastModified on static pages: stamping them with "now" on every
+  // generation told Google every page changed hourly, which trains it to
+  // ignore this sitemap's lastmod values altogether — including the real
+  // ones on blogs and articles below.
   const staticPages: SitemapEntry[] = [
-    { url: BASE_URL, lastModified: now, changeFrequency: 'daily', priority: 1.0 },
+    { url: BASE_URL, changeFrequency: 'daily', priority: 1.0 },
 
     // Core product pages
-    { url: `${BASE_URL}/stock`, lastModified: now, changeFrequency: 'daily', priority: 0.9 },
-    { url: `${BASE_URL}/ai-screener`, lastModified: now, changeFrequency: 'daily', priority: 0.9 },
-    { url: `${BASE_URL}/welth-lab`, lastModified: now, changeFrequency: 'weekly', priority: 0.9 },
-    { url: `${BASE_URL}/welth-ai-assistant`, lastModified: now, changeFrequency: 'weekly', priority: 0.9 },
+    { url: `${BASE_URL}/stock`, changeFrequency: 'daily', priority: 0.9 },
+    { url: `${BASE_URL}/ai-screener`, changeFrequency: 'daily', priority: 0.9 },
+    { url: `${BASE_URL}/welth-lab`, changeFrequency: 'weekly', priority: 0.9 },
+    { url: `${BASE_URL}/welth-ai-assistant`, changeFrequency: 'weekly', priority: 0.9 },
 
     // Content hubs
-    { url: `${BASE_URL}/news`, lastModified: now, changeFrequency: 'hourly', priority: 0.9 },
-    { url: `${BASE_URL}/blogs`, lastModified: now, changeFrequency: 'daily', priority: 0.9 },
-    { url: `${BASE_URL}/news/live`, lastModified: now, changeFrequency: 'always', priority: 0.8 },
+    { url: `${BASE_URL}/news`, changeFrequency: 'hourly', priority: 0.9 },
+    { url: `${BASE_URL}/blogs`, changeFrequency: 'daily', priority: 0.9 },
 
     // Product feature pages
-    { url: `${BASE_URL}/product/market-regime`, lastModified: now, changeFrequency: 'monthly', priority: 0.8 },
-    { url: `${BASE_URL}/product/anomaly-detector`, lastModified: now, changeFrequency: 'monthly', priority: 0.8 },
-    { url: `${BASE_URL}/product/backtesting-engine`, lastModified: now, changeFrequency: 'monthly', priority: 0.8 },
+    { url: `${BASE_URL}/product/market-regime`, changeFrequency: 'monthly', priority: 0.8 },
+    { url: `${BASE_URL}/product/anomaly-detector`, changeFrequency: 'monthly', priority: 0.8 },
+    { url: `${BASE_URL}/product/backtesting-engine`, changeFrequency: 'monthly', priority: 0.8 },
 
     // Pricing
-    { url: `${BASE_URL}/premium`, lastModified: now, changeFrequency: 'monthly', priority: 0.8 },
+    { url: `${BASE_URL}/premium`, changeFrequency: 'monthly', priority: 0.8 },
 
     // Trust & authority (E-E-A-T)
-    { url: `${BASE_URL}/about`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
-    { url: `${BASE_URL}/contact`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
-    { url: `${BASE_URL}/case-studies`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
-    { url: `${BASE_URL}/technical-overview`, lastModified: now, changeFrequency: 'monthly', priority: 0.7 },
-    { url: `${BASE_URL}/security`, lastModified: now, changeFrequency: 'monthly', priority: 0.6 },
-    { url: `${BASE_URL}/feedback`, lastModified: now, changeFrequency: 'monthly', priority: 0.5 },
+    { url: `${BASE_URL}/about`, changeFrequency: 'monthly', priority: 0.7 },
+    { url: `${BASE_URL}/contact`, changeFrequency: 'monthly', priority: 0.7 },
+    { url: `${BASE_URL}/case-studies`, changeFrequency: 'monthly', priority: 0.7 },
+    { url: `${BASE_URL}/technical-overview`, changeFrequency: 'monthly', priority: 0.7 },
+    { url: `${BASE_URL}/security`, changeFrequency: 'monthly', priority: 0.6 },
+    { url: `${BASE_URL}/feedback`, changeFrequency: 'monthly', priority: 0.5 },
 
     // Legal
-    { url: `${BASE_URL}/privacy-policy`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
-    { url: `${BASE_URL}/terms-and-conditions`, lastModified: now, changeFrequency: 'yearly', priority: 0.3 },
+    { url: `${BASE_URL}/privacy-policy`, changeFrequency: 'yearly', priority: 0.3 },
+    { url: `${BASE_URL}/terms-and-conditions`, changeFrequency: 'yearly', priority: 0.3 },
   ];
 
   // ── Dynamic blog pages ────────────────────────────────────────────────────
@@ -160,8 +165,10 @@ async function generateSitemapEntries(): Promise<SitemapEntry[]> {
     // of it (see comment above and at the top of this file).
     throw new Error('fetchAllArticlesForSitemap returned 0 articles — refusing to generate an incomplete sitemap');
   }
+  // Only articles allowed into the index, and never a canonicalised
+  // duplicate — a sitemap should list canonical URLs only.
   const articlePages: SitemapEntry[] = articles
-    .filter((a) => a.slug)
+    .filter((a) => a.slug && !isCanonicalisedDuplicate(a) && isNewsIndexable(a))
     .map((article) => ({
       url: `${BASE_URL}/news/${article.slug}`,
       lastModified: safeDate(article.updated_at || article.published_at),

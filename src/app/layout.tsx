@@ -34,9 +34,10 @@ export const metadata: Metadata = {
     title: 'WelthWest - Financial News & Insights',
     description: 'Latest Indian stock market news and expert financial blogs.',
   },
-  alternates: {
-    canonical: SITE_URL,
-  },
+  // No site-wide canonical here: Next.js merges this into every page that
+  // doesn't set its own, which made /news, /blogs and /news/live all
+  // declare the HOMEPAGE as their canonical — Google then treated the
+  // article hubs as homepage duplicates and stopped indexing them.
   verification: {
     // Add your Google Search Console verification code here
     // google: 'your-verification-code',

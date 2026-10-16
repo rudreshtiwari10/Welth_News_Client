@@ -8,6 +8,7 @@ import BlogContent from '@/components/BlogContent';
 import FaqSection from '@/components/FaqSection';
 import { resolveBlogSummary } from '@/lib/summary';
 import { SITE_URL } from '@/lib/site';
+import { toIsoDate, authorLd, authorName } from '@/lib/seoFormat';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -34,8 +35,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         title: blog.title,
         description,
         type: 'article',
-        publishedTime: blog.published_at || blog.publishedAt,
-        authors: [blog.author],
+        publishedTime: toIsoDate(blog.published_at || blog.publishedAt || blog.created_at),
+        modifiedTime: toIsoDate(blog.updated_at),
+        authors: [authorName(blog.author)],
         section: blog.category,
         tags: blog.tags,
         url: `${SITE_URL}/blogs/${slug}`,
@@ -101,15 +103,15 @@ export default async function BlogDetailPage({ params }: Props) {
     '@type': 'BlogPosting',
     headline: blog.title,
     description: cleanSummary || blog.title,
-    author: { '@type': 'Person', name: blog.author },
+    author: authorLd(blog.author),
     publisher: {
       '@type': 'Organization',
       name: 'WelthWest',
       url: SITE_URL,
       logo: { '@type': 'ImageObject', url: `${SITE_URL}/logo.png` },
     },
-    datePublished: date || undefined,
-    dateModified: blog.updated_at || date || undefined,
+    datePublished: toIsoDate(date),
+    dateModified: toIsoDate(blog.updated_at || date),
     image: image || undefined,
     mainEntityOfPage: {
       '@type': 'WebPage',
@@ -197,7 +199,7 @@ export default async function BlogDetailPage({ params }: Props) {
           </h1>
           <div className="mt-4 flex items-center justify-between">
             <div className="flex items-center gap-4 text-sm text-gray-400">
-              <span>By {blog.author}</span>
+              <span>By {authorName(blog.author)}</span>
               {date && (
                 <span>
                   {new Date(date).toLocaleDateString('en-IN', {

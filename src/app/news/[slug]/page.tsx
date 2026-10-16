@@ -7,6 +7,8 @@ import ArticleDetailAdmin from '@/components/ArticleDetailAdmin';
 import FaqSection from '@/components/FaqSection';
 import ProductCTA from '@/components/ProductCTA';
 import { SITE_URL } from '@/lib/site';
+import { isNewsIndexable } from '@/lib/newsIndexing';
+import { toIsoDate } from '@/lib/seoFormat';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -28,6 +30,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title,
       description,
       keywords: article.tags,
+      // See lib/newsIndexing.ts — thin/aged articles stay live but are
+      // kept out of the index so they stop suppressing the rest of the site.
+      robots: isNewsIndexable(article) ? undefined : { index: false, follow: true },
       alternates: {
         canonical: `${SITE_URL}/news/${canonicalSlug}`,
       },
@@ -35,8 +40,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         title: article.title,
         description,
         type: 'article',
-        publishedTime: article.published_at,
-        modifiedTime: article.updated_at || article.published_at,
+        publishedTime: toIsoDate(article.published_at),
+        modifiedTime: toIsoDate(article.updated_at || article.published_at),
         authors: ['WelthWest Research Desk'],
         section: article.sector,
         tags: article.tags,
@@ -109,8 +114,8 @@ export default async function ArticleDetailPage({ params }: Props) {
         url: `${SITE_URL}/logo.png`,
       },
     },
-    datePublished: article.published_at || undefined,
-    dateModified: article.updated_at || article.published_at || undefined,
+    datePublished: toIsoDate(article.published_at),
+    dateModified: toIsoDate(article.updated_at || article.published_at),
     image: article.image_url || undefined,
     mainEntityOfPage: {
       '@type': 'WebPage',

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { SITE_URL } from '@/lib/site';
 import { fetchBlogs } from '@/lib/api';
 import BlogCard from '@/components/BlogCard';
 import AdminBlogBar from '@/components/AdminBlogBar';
@@ -15,6 +16,7 @@ export const metadata: Metadata = {
     'financial blogs India', 'stock market blog', 'investment tips',
     'share market analysis', 'trading strategies', 'portfolio management blog',
   ],
+  alternates: { canonical: `${SITE_URL}/blogs` },
 };
 
 const CATEGORIES = [

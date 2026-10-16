@@ -14,6 +14,8 @@ export const metadata: Metadata = {
     'Indian stock market insights', 'market research India', 'NSE BSE analysis',
     'investment analysis', 'sector analysis India',
   ],
+  // ?page= / ?category= variants all consolidate onto the hub itself.
+  alternates: { canonical: `${SITE_URL}/news` },
 };
 
 const CATEGORIES = [

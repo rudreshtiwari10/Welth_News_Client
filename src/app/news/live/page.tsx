@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { SITE_URL } from '@/lib/site';
 import { fetchNews, searchNews } from '@/lib/api';
 import NewsCard from '@/components/NewsCard';
 import NewsSearch from '@/components/NewsSearch';
@@ -13,6 +14,10 @@ export const metadata: Metadata = {
     'Indian stock market news today', 'NSE news', 'BSE news', 'share market news India',
     'IPO news India', 'economy news', 'banking finance news', 'NIFTY SENSEX news',
   ],
+  alternates: { canonical: `${SITE_URL}/news/live` },
+  // Aggregated third-party headlines — no original content for Google to
+  // rank, so keep it out of the index but let its links be followed.
+  robots: { index: false, follow: true },
 };
 
 const CATEGORIES = [
