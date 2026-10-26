@@ -95,6 +95,22 @@ async function fetchAllArticlesForSitemap(): Promise<SitemapArticle[]> {
     }
   }
 
+  // Per-page failures above are deliberately swallowed (one slow page
+  // shouldn't kill the whole sitemap) -- but that silence is exactly how
+  // a sitemap went from ~5,500 URLs to 289 without ever throwing: most of
+  // ~55 paginated requests queued behind each other past this request's
+  // 30s abort timeout on a backend that wasn't actually handling them
+  // concurrently (fixed server-side, but this guard catches the failure
+  // mode generally, not just that one cause). A handful of dropped pages
+  // is tolerable; losing most of them is the same class of problem the
+  // zero-articles check above already guards against.
+  const expectedTotal = firstData.total ?? 0;
+  if (expectedTotal > 0 && allArticles.length < expectedTotal * 0.9) {
+    throw new Error(
+      `Sitemap fetch incomplete: got ${allArticles.length} of ${expectedTotal} articles -- refusing to publish a sitemap missing most of its content`
+    );
+  }
+
   return allArticles;
 }
 
