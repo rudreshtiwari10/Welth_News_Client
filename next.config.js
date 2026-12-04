@@ -7,7 +7,7 @@ const nextConfig = {
   // local `next build`, which was making local production builds try to
   // fetch assets from the live Vercel domain and fail silently (unstyled
   // page, since the local build's asset hashes don't exist there).
-  assetPrefix: process.env.VERCEL ? 'https://welthwestnews-coral.vercel.app' : undefined,
+  assetPrefix: process.env.VERCEL ? 'https://welth-news-client.vercel.app' : undefined,
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: '**' },
