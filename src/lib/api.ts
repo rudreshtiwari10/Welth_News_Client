@@ -44,11 +44,14 @@ export async function fetchBlogs(
   return res.json();
 }
 
+export class BlogNotFoundError extends Error {}
+
 export async function fetchBlogBySlug(slug: string): Promise<BlogResponse> {
   const res = await fetchWithTimeout(`${API_URL}/blogs/slug/${slug}`, {
-    next: { revalidate: 60 },
+    next: { revalidate: 3600 },
   });
-  if (!res.ok) throw new Error('Blog not found');
+  if (res.status === 404) throw new BlogNotFoundError(`Blog not found: ${slug}`);
+  if (!res.ok) throw new Error(`Blog fetch failed with status ${res.status}`);
   return res.json();
 }
 
@@ -80,11 +83,22 @@ export async function fetchMarketArticles(
   return res.json();
 }
 
+// Thrown only when the backend actually says the article doesn't exist.
+// Callers must NOT treat other failures (timeout, 5xx, network error) the
+// same way -- doing so previously meant a transient backend blip rendered
+// (and could cache) a permanent-looking 404 for a real article.
+export class ArticleNotFoundError extends Error {}
+
 export async function fetchMarketArticleBySlug(slug: string): Promise<MarketArticleResponse> {
   const res = await fetchWithTimeout(`${API_URL}/markets/articles/${slug}`, {
-    next: { revalidate: 60 },
+    // Published articles essentially never change after the fact; 60s
+    // meant every unique slug re-invoked the function on almost every
+    // hit instead of being served from cache, which is what was actually
+    // burning through Vercel's function-invocation quota.
+    next: { revalidate: 3600 },
   });
-  if (!res.ok) throw new Error('Article not found');
+  if (res.status === 404) throw new ArticleNotFoundError(`Article not found: ${slug}`);
+  if (!res.ok) throw new Error(`Article fetch failed with status ${res.status}`);
   return res.json();
 }
 

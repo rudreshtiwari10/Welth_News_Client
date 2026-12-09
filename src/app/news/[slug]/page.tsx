@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { fetchMarketArticleBySlug } from '@/lib/api';
+import { fetchMarketArticleBySlug, ArticleNotFoundError } from '@/lib/api';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import ArticleCard from '@/components/ArticleCard';
@@ -55,8 +55,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         images: article.image_url ? [article.image_url] : [],
       },
     };
-  } catch {
-    return { title: 'Article Not Found | WelthWest' };
+  } catch (err) {
+    if (err instanceof ArticleNotFoundError) {
+      return { title: 'Article Not Found | WelthWest' };
+    }
+    // A transient failure isn't "not found" -- don't emit metadata that
+    // tells Google this URL is permanently gone.
+    throw err;
   }
 }
 
@@ -87,8 +92,13 @@ export default async function ArticleDetailPage({ params }: Props) {
     const res = await fetchMarketArticleBySlug(slug);
     article = res.article;
     related = res.related || [];
-  } catch {
-    notFound();
+  } catch (err) {
+    if (err instanceof ArticleNotFoundError) notFound();
+    // Transient failure (timeout, 5xx, network) -- rethrow so the nearest
+    // error boundary renders a 500 instead of a false "not found". A real
+    // article must never get permanently treated as gone because the
+    // backend blipped once.
+    throw err;
   }
 
   if (!article) notFound();

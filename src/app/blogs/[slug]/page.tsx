@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { fetchBlogBySlug, fetchBlogs } from '@/lib/api';
+import { fetchBlogBySlug, fetchBlogs, BlogNotFoundError } from '@/lib/api';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import BlogDetailAdmin from '@/components/BlogDetailAdmin';
@@ -50,8 +50,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         images: image ? [image] : [],
       },
     };
-  } catch {
-    return { title: 'Blog Not Found | WelthWest' };
+  } catch (err) {
+    if (err instanceof BlogNotFoundError) {
+      return { title: 'Blog Not Found | WelthWest' };
+    }
+    throw err;
   }
 }
 
@@ -62,8 +65,9 @@ export default async function BlogDetailPage({ params }: Props) {
   try {
     const res = await fetchBlogBySlug(slug);
     blog = res.blog;
-  } catch {
-    notFound();
+  } catch (err) {
+    if (err instanceof BlogNotFoundError) notFound();
+    throw err;
   }
 
   if (!blog) notFound();
