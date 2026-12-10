@@ -5,6 +5,12 @@ import ArticleCard from '@/components/ArticleCard';
 import TabNav from '@/components/TabNav';
 import Link from 'next/link';
 
+// Caches the rendered hub page itself, not just the underlying fetch --
+// same CPU-usage fix as news/[slug]/page.tsx. Shorter than the article
+// pages since new articles land here regularly and should show up
+// reasonably fast.
+export const revalidate = 300;
+
 export const metadata: Metadata = {
   title: 'News & Analysis - AI-Powered Market Intelligence | WelthWest',
   description:

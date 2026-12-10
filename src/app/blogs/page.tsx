@@ -8,6 +8,9 @@ import TabNav from '@/components/TabNav';
 import Link from 'next/link';
 import { Suspense } from 'react';
 
+// Same fix as app/news/page.tsx -- see comment there.
+export const revalidate = 300;
+
 export const metadata: Metadata = {
   title: 'Financial Blogs - Expert Insights & Analysis | WelthWest',
   description:

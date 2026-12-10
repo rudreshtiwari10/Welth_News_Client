@@ -6,6 +6,12 @@ import NewsSearch from '@/components/NewsSearch';
 import TabNav from '@/components/TabNav';
 import Link from 'next/link';
 
+// Short on purpose -- this page is explicitly a "live" feed of aggregated
+// third-party headlines, so it shouldn't go as stale as the other list
+// pages. Still caches repeat hits within a burst instead of re-rendering
+// every single request.
+export const revalidate = 60;
+
 export const metadata: Metadata = {
   title: 'Live Financial News Feed - Indian Stock Market, NSE, BSE | WelthWest',
   description:

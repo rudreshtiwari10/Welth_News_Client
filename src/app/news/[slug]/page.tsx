@@ -10,6 +10,16 @@ import { SITE_URL } from '@/lib/site';
 import { isNewsIndexable } from '@/lib/newsIndexing';
 import { toIsoDate } from '@/lib/seoFormat';
 
+// Without this, Next has no route-level cache for the rendered page itself
+// -- the fetch-level `revalidate` in lib/api.ts only caches the data, not
+// the HTML output. Every one of ~4.7K hits/12h to this route was re-running
+// the full server render (JSON-LD, breadcrumbs, FAQ section, article HTML
+// injection) from scratch, even for repeat hits on the same slug. Confirmed
+// live via Vercel's per-route Active CPU breakdown: this route alone was
+// ~75% of the project's total CPU usage. This enables ISR-style full-page
+// caching per slug for this window, same as the data fetch already uses.
+export const revalidate = 3600;
+
 interface Props {
   params: Promise<{ slug: string }>;
 }

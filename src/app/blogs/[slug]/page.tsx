@@ -10,6 +10,10 @@ import { resolveBlogSummary } from '@/lib/summary';
 import { SITE_URL } from '@/lib/site';
 import { toIsoDate, authorLd, authorName } from '@/lib/seoFormat';
 
+// Same fix as news/[slug]/page.tsx -- see the comment there. Caches the
+// rendered page per slug, not just the underlying data fetch.
+export const revalidate = 3600;
+
 interface Props {
   params: Promise<{ slug: string }>;
 }
