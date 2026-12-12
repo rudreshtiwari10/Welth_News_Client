@@ -10,15 +10,72 @@ import { SITE_URL } from '@/lib/site';
 import { isNewsIndexable } from '@/lib/newsIndexing';
 import { toIsoDate } from '@/lib/seoFormat';
 
-// Without this, Next has no route-level cache for the rendered page itself
-// -- the fetch-level `revalidate` in lib/api.ts only caches the data, not
-// the HTML output. Every one of ~4.7K hits/12h to this route was re-running
-// the full server render (JSON-LD, breadcrumbs, FAQ section, article HTML
-// injection) from scratch, even for repeat hits on the same slug. Confirmed
-// live via Vercel's per-route Active CPU breakdown: this route alone was
-// ~75% of the project's total CPU usage. This enables ISR-style full-page
-// caching per slug for this window, same as the data fetch already uses.
+// `revalidate` alone wasn't enough -- with ~1,600 articles each visited by
+// several different crawlers (Googlebot, GPTBot, ClaudeBot, PerplexityBot,
+// etc., all allowed through Cloudflare) spread across a whole day, most
+// hits are the FIRST visit to a given slug in that cache window, which a
+// time-based cache can't help at all. generateStaticParams below
+// pre-renders every known article at build time instead, so crawler/visitor
+// hits serve a static file with zero function invocation -- confirmed via
+// Vercel's per-route Active CPU breakdown that this route was dominating
+// usage even after the revalidate change (CPU went up, not down).
 export const revalidate = 3600;
+
+export async function generateStaticParams() {
+  const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://server.welthwest.com/api';
+  const PAGE_SIZE = 100;
+  const slugs: { slug: string }[] = [];
+
+  try {
+    const firstRes = await fetch(`${API_URL}/markets/articles?page=1&limit=${PAGE_SIZE}`, {
+      signal: AbortSignal.timeout(30000),
+    });
+    if (!firstRes.ok) {
+      console.error(`[generateStaticParams/news] first page returned ${firstRes.status}`);
+      return [];
+    }
+    const firstData = await firstRes.json();
+    slugs.push(...(firstData.articles || []).map((a: { slug: string }) => ({ slug: a.slug })));
+
+    const totalPages = firstData.totalPages || 1;
+    const remainingPages = Array.from({ length: totalPages - 1 }, (_, i) => i + 2);
+    // Kept small on purpose -- the backend appears to choke on higher
+    // concurrency during build (confirmed: batches of 15 caused timeouts
+    // that emptied this whole list). A slower, gentler crawl here that
+    // actually succeeds beats a fast one that returns nothing.
+    const BATCH_SIZE = 4;
+    for (let i = 0; i < remainingPages.length; i += BATCH_SIZE) {
+      const batch = remainingPages.slice(i, i + BATCH_SIZE);
+      const results = await Promise.allSettled(
+        batch.map(async (page) => {
+          const res = await fetch(`${API_URL}/markets/articles?page=${page}&limit=${PAGE_SIZE}`, {
+            signal: AbortSignal.timeout(30000),
+          });
+          if (!res.ok) return [];
+          const data = await res.json();
+          return (data.articles || []).map((a: { slug: string }) => ({ slug: a.slug }));
+        }),
+      );
+      for (const result of results) {
+        if (result.status === 'fulfilled') {
+          slugs.push(...result.value);
+        } else {
+          console.error('[generateStaticParams/news] page batch failed:', result.reason);
+        }
+      }
+    }
+  } catch (err) {
+    // A failure here just means this build falls back to fully on-demand
+    // rendering (dynamicParams defaults to true) -- not ideal, but never a
+    // build-breaking error over a backend hiccup during build.
+    console.error('[generateStaticParams/news] failed entirely:', err);
+    return [];
+  }
+
+  console.log(`[generateStaticParams/news] resolved ${slugs.length} slugs`);
+
+  return slugs.filter((s) => s.slug);
+}
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -69,6 +126,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     if (err instanceof ArticleNotFoundError) {
       return { title: 'Article Not Found | WelthWest' };
     }
+    // Same build-safety guard as the page body below.
+    if (process.env.NEXT_PHASE === 'phase-production-build') {
+      return { title: 'Article Not Found | WelthWest' };
+    }
     // A transient failure isn't "not found" -- don't emit metadata that
     // tells Google this URL is permanently gone.
     throw err;
@@ -104,10 +165,17 @@ export default async function ArticleDetailPage({ params }: Props) {
     related = res.related || [];
   } catch (err) {
     if (err instanceof ArticleNotFoundError) notFound();
-    // Transient failure (timeout, 5xx, network) -- rethrow so the nearest
-    // error boundary renders a 500 instead of a false "not found". A real
-    // article must never get permanently treated as gone because the
-    // backend blipped once.
+    // During `next build`'s static generation pass, one flaky backend
+    // response must not be able to crash the entire deploy -- skip this
+    // page from the static output (it falls back to on-demand rendering
+    // at runtime, same as any slug generateStaticParams didn't return).
+    // Confirmed live: a single timeout mid-build aborted the whole build
+    // with no other pages generated.
+    if (process.env.NEXT_PHASE === 'phase-production-build') notFound();
+    // Real runtime request, transient failure (timeout, 5xx, network) --
+    // rethrow so the nearest error boundary renders a 500 instead of a
+    // false "not found". A real article must never get permanently
+    // treated as gone because the backend blipped once.
     throw err;
   }
 
