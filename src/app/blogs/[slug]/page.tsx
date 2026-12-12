@@ -10,9 +10,47 @@ import { resolveBlogSummary } from '@/lib/summary';
 import { SITE_URL } from '@/lib/site';
 import { toIsoDate, authorLd, authorName } from '@/lib/seoFormat';
 
-// Same fix as news/[slug]/page.tsx -- see the comment there. Caches the
-// rendered page per slug, not just the underlying data fetch.
+// Same fix as news/[slug]/page.tsx -- see the comment there.
 export const revalidate = 3600;
+
+export async function generateStaticParams() {
+  const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://server.welthwest.com/api';
+  const PAGE_SIZE = 100;
+  const slugs: { slug: string }[] = [];
+
+  try {
+    const firstRes = await fetch(`${API_URL}/blogs?page=1&limit=${PAGE_SIZE}`, {
+      signal: AbortSignal.timeout(30000),
+    });
+    if (!firstRes.ok) return [];
+    const firstData = await firstRes.json();
+    slugs.push(...(firstData.blogs || []).map((b: { slug?: string; _id: string }) => ({ slug: b.slug || b._id })));
+
+    const totalPages = firstData.totalPages || 1;
+    const remainingPages = Array.from({ length: totalPages - 1 }, (_, i) => i + 2);
+    const BATCH_SIZE = 15;
+    for (let i = 0; i < remainingPages.length; i += BATCH_SIZE) {
+      const batch = remainingPages.slice(i, i + BATCH_SIZE);
+      const results = await Promise.allSettled(
+        batch.map(async (page) => {
+          const res = await fetch(`${API_URL}/blogs?page=${page}&limit=${PAGE_SIZE}`, {
+            signal: AbortSignal.timeout(30000),
+          });
+          if (!res.ok) return [];
+          const data = await res.json();
+          return (data.blogs || []).map((b: { slug?: string; _id: string }) => ({ slug: b.slug || b._id }));
+        }),
+      );
+      for (const result of results) {
+        if (result.status === 'fulfilled') slugs.push(...result.value);
+      }
+    }
+  } catch {
+    return [];
+  }
+
+  return slugs.filter((s) => s.slug);
+}
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -58,6 +96,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     if (err instanceof BlogNotFoundError) {
       return { title: 'Blog Not Found | WelthWest' };
     }
+    if (process.env.NEXT_PHASE === 'phase-production-build') {
+      return { title: 'Blog Not Found | WelthWest' };
+    }
     throw err;
   }
 }
@@ -71,6 +112,9 @@ export default async function BlogDetailPage({ params }: Props) {
     blog = res.blog;
   } catch (err) {
     if (err instanceof BlogNotFoundError) notFound();
+    // See news/[slug]/page.tsx for why: one flaky response during
+    // `next build` must not crash the whole deploy.
+    if (process.env.NEXT_PHASE === 'phase-production-build') notFound();
     throw err;
   }
 
